@@ -58,6 +58,7 @@ describe('KT Identity device sign-in', () => {
     exchangeCount = 0
     requestedHints = []
     revokedDeviceIds = []
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-kt-identity-'))
     setSecretStore({
       isEncryptionAvailable: () => true,
@@ -202,6 +203,7 @@ describe('KT Identity device sign-in', () => {
     rmSync(userDataPath, { recursive: true, force: true })
     _resetSecretStoreForTests()
     vi.unstubAllEnvs()
+    vi.restoreAllMocks()
     server.closeAllConnections()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   })
@@ -293,7 +295,7 @@ describe('KT Identity device sign-in', () => {
     expect(revokedDeviceIds).toEqual(['device-1'])
   })
 
-  it('signs in an Orca server through the existing host flow and sealed storage', async () => {
+  it('signs in and revokes an Orca server through the existing host flow', async () => {
     expectedClientType = 'orca_server'
     expectedClientId = 'orca-server'
     const account = new OrcaAccountService({
@@ -322,6 +324,9 @@ describe('KT Identity device sign-in', () => {
     } finally {
       signIn.dispose()
     }
+    const signedOut = await account.signOut()
+    expect(revokedDeviceIds).toEqual(['device-1'])
+    expect(signedOut).toMatchObject({ status: 'signed-out', auth: { state: 'local' } })
   })
 
   it('cancels without exchanging a device token', async () => {
