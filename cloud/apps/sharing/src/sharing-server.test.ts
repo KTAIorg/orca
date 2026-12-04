@@ -202,6 +202,7 @@ describe('KT Orca sharing API', () => {
     const created = await first.json()
     const replay = await repeated.json()
     expect(replay.artifact.slug).toBe(created.artifact.slug)
+    expect(replay.editToken).toBe(created.editToken)
     const publicRead = await request(`/a/${created.artifact.slug}`)
     const html = await publicRead.text()
     expect(html).toContain('<h1>Hello</h1>')

@@ -57,10 +57,10 @@ export async function applyOwnedPostgresSchema(input: {
   await session.query('SELECT pg_advisory_lock(hashtext(?::text))', [lockKey])
   try {
     await session.query(`SET lock_timeout = ${lockTimeoutMs}`)
-    await session.query(DATA_CHANGES_LEDGER)
     if (beforeSchema) {
       await transaction(beforeSchema)
     }
+    await session.query(DATA_CHANGES_LEDGER)
     await applyPostgresSchema(
       schemaStatements,
       (statement) =>

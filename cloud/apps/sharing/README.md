@@ -41,7 +41,7 @@ pnpm --filter @orca-cloud/sharing dev
 | `ORCA_SHARE_DATABASE_URL` | 托管 PostgreSQL DSN，含 `options=-c search_path=orca_share`，由 Secret 注入。 |
 | `ORCA_SHARE_FILE_API_URL` | KT 文件服务集群内地址。 |
 | `ORCA_SHARE_FILE_INTERNAL_TOKEN` | 文件服务受信对象接口凭据，由 KTSecret 注入。 |
-| `ORCA_SHARE_UPLOAD_ENCRYPTION_KEY` | 32 字节上传令牌 AES-GCM 密钥，base64 或 hex，由 KTSecret 注入。 |
+| `ORCA_SHARE_UPLOAD_ENCRYPTION_KEY` | 32 字节上传与 Artifact 编辑令牌 AES-GCM 密钥，base64 或 hex，由 KTSecret 注入。 |
 | `ORCA_SHARE_METRICS_TOKEN` | 公网 `/metrics` 独立 Bearer，由 KTSecret 注入。 |
 | `ORCA_SHARE_API_ORIGIN` | 管理 API 入口 `https://orca-cloud.ktyun.cc`。 |
 | `ORCA_SHARE_PUBLIC_ORIGIN` | 公开内容入口 `https://orca-share.ktyun.cc`。 |
@@ -54,7 +54,7 @@ pnpm --filter @orca-cloud/sharing dev
 
 - Identity 的 `ORCA_USER` 只定义 `orca:share` 与 `orca:relay` 能力，必须显式授予灰度账号；登录本身不会获得分享权限。
 - Artifact 支持幂等创建、更新、撤销、过期和 owner 隔离。默认有效期 30 天。
-- 上传会话 10 分钟过期，重复返回同一上传令牌；数据库只保存令牌密文与哈希。
+- 上传会话 10 分钟过期，幂等重试返回同一上传令牌；Artifact 幂等重试同样返回原编辑令牌。数据库只保存令牌密文与哈希，重试不会使另一并发响应的令牌失效。
 - Skill、Skill Bundle 和 Bot 必须通过原仓库的归档、路径、内容摘要与 manifest 校验，版本不可覆盖。
 - 原 HTML 使用独立公开域与 sandbox CSP；Markdown 禁止原始 HTML，链接只允许白名单协议。
 - 下载授权 5 分钟过期，撤销后公开读取和下载都失效。对象内容和元数据不随退出登录自动删除。
@@ -62,13 +62,15 @@ pnpm --filter @orca-cloud/sharing dev
 
 ## 构建与 ACK
 
-从仓库根目录构建：
+从仓库根目录构建。macOS 本地使用 Apple Container；其他 OCI CI 可使用同一 Dockerfile：
 
 ```bash
-docker build -f cloud/apps/sharing/Dockerfile .
+container build -t orca-cloud-sharing:local -f cloud/apps/sharing/Dockerfile .
 ```
 
-`deploy/k8s-ack-prod/` 提供 `kt-orca-prod` 命名空间下的应用、探针、HPA/VPA/PDB、NetworkPolicy、ServiceMonitor 和 Gateway API 基线。镜像版本、RDS、文件服务凭据和入口 Tunnel 必须分别经 CI、KTSecret 和边缘 GitOps 配置完成，不能直接应用未评审配置。
+根目录 `.dockerignore` 排除本机依赖、构建输出和本地环境文件；构建只安装 Sharing 及其 cloud 工作区依赖。
+
+`deploy/k8s-ack-prod/` 提供 `kt-orca-prod` 命名空间下的应用、探针、HPA/VPA/PDB、NetworkPolicy、ServiceMonitor 和 Gateway API 基线。容器使用非 root 用户和只读根文件系统，归档校验只写 256 MiB 的 `/tmp` 临时 `emptyDir`，退出时清理由应用负责，不创建 PVC。镜像版本、RDS、文件服务凭据和入口 Tunnel 必须分别经 CI、KTSecret 和边缘 GitOps 配置完成，不能直接应用未评审配置。
 
 首次真实灰度前必须完成：
 

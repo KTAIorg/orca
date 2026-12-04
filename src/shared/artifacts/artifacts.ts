@@ -75,6 +75,13 @@ export type ArtifactWriteRequest = {
   authToken?: string
 }
 
+export type ArtifactWriteBody = {
+  content: string
+  contentType: ArtifactWriteRequest['contentType']
+  fileName: string
+  title?: string
+}
+
 export type ArtifactPublishResult = {
   change: 'created' | 'updated'
   item: ArtifactListItem
