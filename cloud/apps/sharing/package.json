@@ -5,8 +5,8 @@
   "type": "module",
   "main": "dist/cloud/apps/sharing/src/index.js",
   "scripts": {
-    "build": "pnpm build:libs && pnpm clean && tsc -p tsconfig.build.json",
-    "build:libs": "pnpm --filter @orca-cloud/postgres-schema build && pnpm --filter @orca-cloud/cloud-database build && pnpm --filter @orca-cloud/push-contract build",
+    "build": "pnpm build:libs && pnpm clean && tsc -p tsconfig.build.json && node -e \"require('node:fs').writeFileSync('dist/src/package.json', JSON.stringify({ type: 'commonjs' }) + '\\n')\"",
+    "build:libs": "pnpm --filter @orca-cloud/postgres-schema build && pnpm --filter @orca-cloud/cloud-database build && pnpm --filter @orca-cloud/push-contract build && pnpm --filter @orca-cloud/http-admission build",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "dev": "tsx watch --conditions=orca-source src/index.ts",
     "lint": "pnpm typecheck",
@@ -17,13 +17,18 @@
   "dependencies": {
     "@hono/node-server": "^2.1.6",
     "@orca-cloud/cloud-database": "workspace:*",
+    "@orca-cloud/http-admission": "workspace:*",
     "@orca-cloud/push-contract": "workspace:*",
-            "hono": "^4.13.17",
+    "hono": "^4.13.17",
     "marked": "^17.0.6",
+    "smol-toml": "1.9.1",
+    "tweetnacl": "^1.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "@types/ws": "^8.18.2",
+    "@xterm/xterm": "6.1.0-beta.340",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@6.0.3",

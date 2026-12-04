@@ -1,4 +1,4 @@
-import type { BotSharedVersion } from '../../../../src/main/bots/sharing/bot-share-client.js'
+import type { BotSharedVersion } from '../../../../src/main/bots/sharing/bot-share-contract.js'
 import type { SkillCloudVersion } from '../../../../src/shared/skills/sharing/skill-cloud-contract.js'
 
 function escapeHtml(value: string): string {

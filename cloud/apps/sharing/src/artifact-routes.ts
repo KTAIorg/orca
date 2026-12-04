@@ -1,11 +1,14 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { ARTIFACT_MAX_CONTENT_BYTES } from '../../../../src/shared/artifacts/artifacts.js'
+import * as artifactContractNamespace from '../../../../src/shared/artifacts/artifacts.js'
 import { publicArtifactHeaders, renderMarkdownArtifact } from './artifact-render.js'
 import type { ArtifactService } from './artifact-service.js'
 import { authenticate, idempotencyKey, resourceId } from './http-principal.js'
 import type { KtIdentityClient } from './identity.js'
+import { unwrapCommonjsNamespace } from './commonjs-namespace.js'
+
+const { ARTIFACT_MAX_CONTENT_BYTES } = unwrapCommonjsNamespace(artifactContractNamespace)
 
 const writeSchema = z
   .object({
