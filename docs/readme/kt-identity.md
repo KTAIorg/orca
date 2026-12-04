@@ -10,16 +10,16 @@ This backend uses the KT device-session contract, not an Orca Cloud authorizatio
 
 ## Configuration
 
-| Variable                         | Default / purpose                                                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `KT_IDENTITY_BASE_URL`           | `https://login.ktyun.cc`; loopback HTTP is allowed only for local development.                                            |
-| `ORCA_CLOUD_CLIENT_ID`           | `orca-desktop`.                                                                                                           |
-| `ORCA_CLOUD_SERVER_CLIENT_ID`    | `orca-server` for user-authorized remote hosts.                                                                           |
-| `ORCA_CLOUD_CAPABILITIES_URL`    | Optional KT Orca cloud capabilities endpoint. Without it, account sign-in works but paid/share capabilities are disabled. |
-| `ORCA_CLOUD_RELAY_TOKEN_URL`     | Optional KT Relay credential endpoint.                                                                                    |
-| `ORCA_RELAY_URL`                 | Optional KT Relay Director origin. Both Relay values must be configured before `relay.use` can be enabled.                |
-| `ORCA_CLOUD_CONNECTOR_TOKEN_URL` | Optional KT connector-token endpoint.                                                                                     |
-| `ORCA_PUSH_GATEWAY_URL`          | Optional KT push gateway. Without it, the background push service does not fall back to the Orca-hosted gateway.          |
+| Variable                         | Default / purpose                                                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KT_IDENTITY_BASE_URL`           | `https://login.ktyun.cc`; loopback HTTP is allowed only for local development.                                                                |
+| `ORCA_CLOUD_CLIENT_ID`           | `orca-desktop`.                                                                                                                               |
+| `ORCA_CLOUD_SERVER_CLIENT_ID`    | `orca-server` for user-authorized remote hosts.                                                                                               |
+| `ORCA_CLOUD_CAPABILITIES_URL`    | Defaults to the KT Orca cloud capabilities endpoint. If it is unavailable, sign-in still works but share and Relay capabilities are disabled. |
+| `ORCA_CLOUD_RELAY_TOKEN_URL`     | Optional KT Relay credential endpoint.                                                                                                        |
+| `ORCA_RELAY_URL`                 | Optional KT Relay Director origin. Both Relay values must be configured before `relay.use` can be enabled.                                    |
+| `ORCA_CLOUD_CONNECTOR_TOKEN_URL` | Optional KT connector-token endpoint.                                                                                                         |
+| `ORCA_PUSH_GATEWAY_URL`          | Optional KT push gateway. Without it, the background push service does not fall back to the Orca-hosted gateway.                              |
 
 A packaged managed build ignores endpoint overrides. Local development may use a loopback Identity server, but production endpoints require HTTPS.
 

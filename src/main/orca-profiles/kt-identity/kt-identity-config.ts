@@ -44,7 +44,8 @@ export function resolveKtIdentityCloudAuthConfig(
       sessionEndpoint: endpoint('/identity/v1/device/sessions'),
       refreshEndpoint: endpoint('/identity/v1/device/token/refresh'),
       capabilitiesEndpoint:
-        optionalUrl(env.ORCA_CLOUD_CAPABILITIES_URL) ?? endpoint('/identity/v1/account/me'),
+        optionalUrl(env.ORCA_CLOUD_CAPABILITIES_URL) ??
+        'https://orca-cloud.ktyun.cc/v1/desktop/auth/capabilities',
       profileEndpoint: endpoint('/identity/v1/account/me'),
       orgEndpoint: endpoint('/identity/v1/account/me'),
       logoutEndpoint: endpoint('/identity/v1/device/device-sessions'),

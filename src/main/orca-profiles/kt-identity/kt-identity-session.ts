@@ -1,4 +1,5 @@
 import type { OrcaCloudCapabilities } from '../../../shared/orca-profiles/orca-cloud-capabilities'
+import { OrcaCloudRequestError } from '../cloud-auth/orca-cloud-request-error'
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import { normalizeCapabilities } from '../cloud-auth/profile-cloud-capabilities'
 import type { OrcaCloudSessionExchangeResponse } from '../cloud-session/profile-cloud-session-exchange'
@@ -26,7 +27,18 @@ async function loadCapabilities(
   if (config.capabilitiesEndpoint === config.profileEndpoint) {
     return { flags: {}, refreshedAt: Date.now() }
   }
-  const response = await readKtIdentityCapabilities(config, accessToken, signal)
+  let response: unknown
+  try {
+    response = await readKtIdentityCapabilities(config, accessToken, signal)
+  } catch (error) {
+    if (error instanceof OrcaCloudRequestError && error.statusCode < 500) {
+      throw error
+    }
+    console.warn(
+      '[orca-account] KT Orca cloud capabilities are unavailable; sharing and relay are disabled.'
+    )
+    return { flags: {}, refreshedAt: Date.now() }
+  }
   const capabilities = normalizeCapabilities(
     response && typeof response === 'object' && 'capabilities' in response
       ? response.capabilities

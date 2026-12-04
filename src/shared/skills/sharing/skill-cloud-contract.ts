@@ -4,6 +4,7 @@ import type { SkillBundleManifestV1 } from '../packages/skill-bundle-manifest'
 export type SkillCloudOptions = {
   apiUrl?: string
   authToken?: string
+  fetcher?: typeof fetch
 }
 
 export type SkillCloudInstallTarget = 'local' | 'remote'

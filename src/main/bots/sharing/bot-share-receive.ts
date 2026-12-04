@@ -44,6 +44,9 @@ export async function fetchSharedBot(
     }
     wanted = resolved.versionId
   }
+  if (!wanted) {
+    return null
+  }
   const granted = await client.downloadGrant(shareId, wanted)
   if (!granted || 'moved' in granted) {
     return granted

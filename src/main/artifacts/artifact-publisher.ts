@@ -194,7 +194,8 @@ export class ArtifactPublisher {
         method: 'PUT',
         editToken: record.editToken,
         body: artifactWriteBody(request),
-        rateLimitReplay: auth.rateLimitReplay
+        rateLimitReplay: auth.rateLimitReplay,
+        scope: auth.scope
       })
       await refreshArtifactShareRecordExpiration(
         auth.profileId,
@@ -239,7 +240,8 @@ export class ArtifactPublisher {
         method: 'POST',
         body: intent.body,
         idempotencyKey: intent.idempotencyKey,
-        rateLimitReplay: auth.rateLimitReplay
+        rateLimitReplay: auth.rateLimitReplay,
+        scope: auth.scope
       })
     } catch (error) {
       // A replay may outlive its server receipt, so never abandon a possibly committed artifact.
