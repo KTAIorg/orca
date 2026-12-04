@@ -1,0 +1,32 @@
+{
+  "name": "@orca-cloud/sharing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/cloud/apps/sharing/src/index.js",
+  "scripts": {
+    "build": "pnpm build:libs && pnpm clean && tsc -p tsconfig.build.json",
+    "build:libs": "pnpm --filter @orca-cloud/postgres-schema build && pnpm --filter @orca-cloud/cloud-database build && pnpm --filter @orca-cloud/push-contract build",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "dev": "tsx watch --conditions=orca-source src/index.ts",
+    "lint": "pnpm typecheck",
+    "start": "node dist/cloud/apps/sharing/src/index.js",
+    "test": "NODE_OPTIONS=--conditions=orca-source vitest run",
+    "typecheck": "pnpm build:libs && tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "@orca-cloud/cloud-database": "workspace:*",
+    "@orca-cloud/push-contract": "workspace:*",
+            "hono": "^4.13.17",
+    "marked": "^17.0.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "typescript-api": "npm:typescript@6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

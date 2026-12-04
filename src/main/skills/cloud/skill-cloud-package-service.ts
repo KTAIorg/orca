@@ -14,7 +14,7 @@ import type {
 import { resolveArtifactCloudApiUrl } from '../../artifacts/artifact-cloud-config'
 import { runSkillCloudOperation } from './skill-cloud-auth'
 import { uploadSkillPackageToSignedPolicy } from './skill-cloud-direct-upload'
-import { skillCloudRequest } from './skill-cloud-request'
+import { skillCloudRequest, type SkillCloudRequestContext } from './skill-cloud-request'
 import { SkillCloudRequestError } from './skill-cloud-request-error'
 import { startSkillPhaseOperation } from '../observability/skill-operation-observability'
 
@@ -53,7 +53,7 @@ export class SkillCloudService {
   publishVersion(
     request: SkillCloudPublishRequest
   ): Promise<SkillCloudOperation<SkillCloudVersion>> {
-    return this.withAuth(request, async (token, apiUrl) => {
+    return this.withAuth(request, async (token, apiUrl, context) => {
       let upload: {
         upload: {
           id: string
@@ -64,6 +64,8 @@ export class SkillCloudService {
         upload = await skillCloudRequest<typeof upload>({
           apiUrl,
           authToken: token,
+          ...context,
+          ...context,
           path: '/v1/skill-packages/uploads',
           method: 'POST',
           body: {
@@ -77,6 +79,8 @@ export class SkillCloudService {
         const existing = await skillCloudRequest<{ package: SkillCloudPackageDetails }>({
           apiUrl,
           authToken: token,
+          ...context,
+          ...context,
           path: `/v1/skill-packages/${id(request.packageId)}`,
           signal: request.signal
         }).catch(() => null)
@@ -129,6 +133,8 @@ export class SkillCloudService {
         finalized = await skillCloudRequest<{ version: SkillCloudVersion }>({
           apiUrl,
           authToken: token,
+          ...context,
+          ...context,
           path: `/v1/skill-packages/uploads/${id(upload.upload.id)}/finalize`,
           method: 'POST',
           body: { releaseNotes: request.releaseNotes },
@@ -155,10 +161,11 @@ export class SkillCloudService {
       signal?: AbortSignal
     }
   ): Promise<SkillCloudOperation<SkillCloudShare>> {
-    return this.withAuth(request, async (token, apiUrl) => {
+    return this.withAuth(request, async (token, apiUrl, context) => {
       const shared = await skillCloudRequest<{ share: SkillCloudShare }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-packages/${id(packageId)}/shares`,
         method: 'POST',
         body: {
@@ -205,10 +212,11 @@ export class SkillCloudService {
     versionId: string,
     options: SkillCloudOptions & { installTarget?: SkillCloudInstallTarget }
   ): Promise<SkillCloudOperation<SkillCloudDownloadGrant>> {
-    return this.withAuth(options, (token, apiUrl) =>
+    return this.withAuth(options, (token, apiUrl, context) =>
       skillCloudRequest<SkillCloudDownloadGrant>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-packages/${id(packageId)}/versions/${id(versionId)}/download-grants`,
         method: 'POST',
         body: options.installTarget ? { installTarget: options.installTarget } : {}
@@ -220,10 +228,11 @@ export class SkillCloudService {
     packageId: string,
     options: SkillCloudOptions
   ): Promise<SkillCloudOperation<SkillCloudPackageDetails>> {
-    return this.withAuth(options, async (token, apiUrl) => {
+    return this.withAuth(options, async (token, apiUrl, context) => {
       const result = await skillCloudRequest<{ package: SkillCloudPackageDetails }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-packages/${id(packageId)}`
       })
       return result.package
@@ -232,10 +241,11 @@ export class SkillCloudService {
 
   /** Id of the caller's live package with this name; null when the name is free. */
   findOwnedPackageId(name: string, options: SkillCloudOptions) {
-    return this.withAuth(options, async (token, apiUrl) => {
+    return this.withAuth(options, async (token, apiUrl, context) => {
       const found = await skillCloudRequest<{ package: { id: string } }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-packages/by-name/${encodeURIComponent(name)}`
       }).catch((error: unknown) => {
         // Why: any 404, so an API without this route still publishes the first share.
@@ -251,10 +261,11 @@ export class SkillCloudService {
   listOwnedShares(
     options: SkillCloudOptions
   ): Promise<SkillCloudOperation<SkillCloudOwnedShare[]>> {
-    return this.withAuth(options, async (token, apiUrl) => {
+    return this.withAuth(options, async (token, apiUrl, context) => {
       const result = await skillCloudRequest<{ shares: SkillCloudOwnedShare[] }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: '/v1/skill-shares'
       })
       return result.shares
@@ -262,10 +273,11 @@ export class SkillCloudService {
   }
 
   revokeShare(shareId: string, options: SkillCloudOptions): Promise<SkillCloudOperation<void>> {
-    return this.withAuth(options, (token, apiUrl) =>
+    return this.withAuth(options, (token, apiUrl, context) =>
       skillCloudRequest<void>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-shares/${id(shareId)}`,
         method: 'DELETE'
       })
@@ -273,10 +285,11 @@ export class SkillCloudService {
   }
 
   deletePackage(packageId: string, options: SkillCloudOptions): Promise<SkillCloudOperation<void>> {
-    return this.withAuth(options, (token, apiUrl) =>
+    return this.withAuth(options, (token, apiUrl, context) =>
       skillCloudRequest<void>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-packages/${id(packageId)}`,
         method: 'DELETE'
       })
@@ -285,7 +298,7 @@ export class SkillCloudService {
 
   private withAuth<T>(
     options: SkillCloudOptions,
-    operation: (token: string, apiUrl: string) => Promise<T>
+    operation: (token: string, apiUrl: string, context: SkillCloudRequestContext) => Promise<T>
   ): Promise<SkillCloudOperation<T>> {
     return runSkillCloudOperation({
       userDataPath: this.userDataPath,

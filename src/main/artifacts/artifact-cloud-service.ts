@@ -47,6 +47,7 @@ async function deleteArtifactRequest(
     await artifactRequest<void>(apiUrl, token, path, {
       method: 'DELETE',
       rateLimitReplay: auth.rateLimitReplay,
+      scope: auth.scope,
       ...(editToken ? { editToken } : {})
     })
   } catch (error) {
@@ -75,7 +76,8 @@ export class ArtifactCloudService {
     return this.withAuth(options, async (token, apiUrl, auth) => {
       const query = options.cursor ? `?cursor=${encodeURIComponent(options.cursor)}` : ''
       return artifactRequest<ArtifactListPage>(apiUrl, token, query, {
-        rateLimitReplay: auth.rateLimitReplay
+        rateLimitReplay: auth.rateLimitReplay,
+        scope: auth.scope
       })
     })
   }
@@ -136,7 +138,8 @@ export class ArtifactCloudService {
               method: 'PUT',
               editToken: record.editToken,
               body: artifactWriteBody(request),
-              rateLimitReplay: auth.rateLimitReplay
+              rateLimitReplay: auth.rateLimitReplay,
+              scope: auth.scope
             }
           )
           await refreshArtifactShareRecordExpiration(

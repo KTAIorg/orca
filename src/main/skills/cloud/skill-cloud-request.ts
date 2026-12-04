@@ -2,6 +2,8 @@ import { resolveArtifactCloudApiUrl } from '../../artifacts/artifact-cloud-confi
 import { createSkillCloudDeadline } from './skill-cloud-deadline'
 import { SKILL_CLOUD_UNCODED_ERROR, SkillCloudRequestError } from './skill-cloud-request-error'
 
+export type SkillCloudRequestContext = { profileId: string; workspaceId: string }
+
 export async function skillCloudRequest<T>(input: {
   apiUrl?: string
   authToken?: string
@@ -10,6 +12,8 @@ export async function skillCloudRequest<T>(input: {
   body?: unknown
   signal?: AbortSignal
   idempotencyKey?: string
+  profileId?: string
+  workspaceId?: string
   fetcher?: typeof fetch
   timeoutMs?: number
 }): Promise<T> {
@@ -28,6 +32,8 @@ export async function skillCloudRequest<T>(input: {
       method: input.method ?? 'GET',
       headers: {
         ...(input.authToken ? { authorization: `Bearer ${input.authToken}` } : {}),
+        ...(input.profileId ? { 'x-orca-profile-id': input.profileId } : {}),
+        ...(input.workspaceId ? { 'x-orca-workspace-id': input.workspaceId } : {}),
         accept: 'application/json',
         ...(input.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(input.idempotencyKey ? { 'idempotency-key': input.idempotencyKey } : {})
