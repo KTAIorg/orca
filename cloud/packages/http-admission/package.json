@@ -1,0 +1,31 @@
+{
+  "name": "@orca-cloud/http-admission",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/client-ip-rate-limit.js",
+  "types": "dist/client-ip-rate-limit.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/client-ip-rate-limit.d.ts",
+      "default": "./dist/client-ip-rate-limit.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm clean && tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "pretest": "pnpm --filter @orca-cloud/push-contract build",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@orca-cloud/push-contract": "workspace:*",
+    "hono": "^4.13.17"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}

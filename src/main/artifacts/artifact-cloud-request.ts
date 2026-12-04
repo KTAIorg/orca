@@ -1,6 +1,7 @@
 import {
   ARTIFACT_CLOUD_REQUEST_TIMEOUT_MS,
   ARTIFACT_RATE_LIMIT_MAX_RETRY_DELAY_SECONDS,
+  type ArtifactWriteBody,
   type ArtifactWriteRequest
 } from '../../shared/artifacts/artifacts'
 import { OrcaCloudRequestError } from '../orca-profiles/cloud-auth/profile-cloud-client'
@@ -8,12 +9,7 @@ import { readArtifactRateLimitResponse } from './artifact-cloud-rate-limit'
 import type { ArtifactRateLimitReplay } from './artifact-cloud-auth-context'
 import type { ArtifactShareScope } from './artifact-share-record-store'
 
-export type ArtifactWriteBody = {
-  content: string
-  contentType: ArtifactWriteRequest['contentType']
-  fileName: string
-  title?: string
-}
+export type { ArtifactWriteBody } from '../../shared/artifacts/artifacts'
 
 export function artifactWriteBody(request: ArtifactWriteRequest): ArtifactWriteBody {
   return {

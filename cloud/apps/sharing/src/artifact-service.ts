@@ -1,10 +1,14 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { CloudDatabase } from '@orca-cloud/cloud-database/cloud-database'
-import type { ArtifactListItem, ArtifactListPage } from '../../../../src/shared/artifacts/artifacts.js'
-import type { ArtifactWriteBody } from '../../../../src/main/artifacts/artifact-cloud-request.js'
+import type {
+  ArtifactListItem,
+  ArtifactListPage,
+  ArtifactWriteBody
+} from '../../../../src/shared/artifacts/artifacts.js'
 import type { Principal } from './identity.js'
 import { HttpError } from './http-error.js'
 import type { ObjectStore } from './object-store.js'
+import { decryptUploadSecret, encryptUploadSecret } from './secret-codec.js'
 import { numberField, optionalText, textField, type ArtifactRecord } from './schema.js'
 
 const ARTIFACT_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -34,6 +38,7 @@ function mapArtifact(row: Record<string, unknown>): ArtifactRecord {
     expiresAt: numberField(row.expires_at),
     deletedAt: row.deleted_at === null ? null : numberField(row.deleted_at),
     editTokenHash: textField(row.edit_token_hash),
+    editTokenCiphertext: textField(row.edit_token_ciphertext),
     idempotencyKey: textField(row.idempotency_key)
   }
 }
@@ -62,7 +67,8 @@ export class ArtifactService {
     private readonly database: CloudDatabase,
     private readonly objects: ObjectStore,
     private readonly publicOrigin: string,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly secretKey: Buffer
   ) {}
 
   private async owned(principal: Principal, slug: string): Promise<ArtifactRecord | null> {
@@ -91,72 +97,73 @@ export class ArtifactService {
       await database.lockQuotaScope(
         `artifact:${principal.accountId}:${principal.workspaceId}:${idempotencyKey}`
       )
-      const existing = await database.query(
-      'SELECT * FROM artifact_shares WHERE owner_id = ? AND workspace_id = ? AND idempotency_key = ?',
-      [principal.accountId, principal.workspaceId, idempotencyKey]
-    )
-    const content = Buffer.from(body.content, 'utf8')
-    const objectKey = `orca/artifacts/${hash(content.toString('utf8'))}.txt`
-    const editToken = randomBytes(32).toString('base64url')
-    if (existing[0]) {
-      const artifact = mapArtifact(existing[0])
-      if (
-        artifact.objectKey !== objectKey ||
-        artifact.sourceContentType !== body.contentType ||
-        artifact.originalFileName !== body.fileName ||
-        artifact.title !== (body.title ?? null)
-      ) {
-        throw new HttpError(409, 'idempotency_conflict')
+      const [existingRow] = await database.query(
+        'SELECT * FROM artifact_shares WHERE owner_id = ? AND workspace_id = ? AND idempotency_key = ?',
+        [principal.accountId, principal.workspaceId, idempotencyKey]
+      )
+      const content = Buffer.from(body.content, 'utf8')
+      const objectKey = `orca/artifacts/${hash(content.toString('utf8'))}.txt`
+      if (existingRow) {
+        const artifact = mapArtifact(existingRow)
+        if (
+          artifact.objectKey !== objectKey ||
+          artifact.sourceContentType !== body.contentType ||
+          artifact.originalFileName !== body.fileName ||
+          artifact.title !== (body.title ?? null)
+        ) {
+          throw new HttpError(409, 'idempotency_conflict')
+        }
+        return {
+          ...artifactItem(artifact, this.publicOrigin),
+          editToken: decryptUploadSecret(this.secretKey, artifact.editTokenCiphertext)
+        }
       }
-      await database.query('UPDATE artifact_shares SET edit_token_hash = ? WHERE slug = ?', [
-        hash(editToken),
-        artifact.slug
-      ])
-      return { ...artifactItem(artifact, this.publicOrigin), editToken }
-    }
-    await this.objects.put(objectKey, 'text/plain; charset=utf-8', content)
-    const now = this.now()
-    const artifact: ArtifactRecord = {
-      slug: randomUUID(),
-      ownerId: principal.accountId,
-      workspaceId: principal.workspaceId,
-      profileId: principal.profileId,
-      title: body.title ?? null,
-      originalFileName: body.fileName,
-      sourceContentType: body.contentType,
-      objectKey,
-      byteSize: content.byteLength,
-      createdAt: now,
-      updatedAt: now,
-      expiresAt: now + ARTIFACT_TTL_MS,
-      deletedAt: null,
-      editTokenHash: hash(editToken),
-      idempotencyKey
-    }
-    await database.query(
-      `INSERT INTO artifact_shares (
-        slug, owner_id, workspace_id, profile_id, title, original_file_name,
-        source_content_type, object_key, byte_size, created_at, updated_at, expires_at,
-        deleted_at, edit_token_hash, idempotency_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        artifact.slug,
-        artifact.ownerId,
-        artifact.workspaceId,
-        artifact.profileId,
-        artifact.title,
-        artifact.originalFileName,
-        artifact.sourceContentType,
-        artifact.objectKey,
-        artifact.byteSize,
-        artifact.createdAt,
-        artifact.updatedAt,
-        artifact.expiresAt,
-        artifact.deletedAt,
-        artifact.editTokenHash,
-        artifact.idempotencyKey
-      ]
-    )
+      const editToken = randomBytes(32).toString('base64url')
+      await this.objects.put(objectKey, 'text/plain; charset=utf-8', content)
+      const now = this.now()
+      const artifact: ArtifactRecord = {
+        slug: randomUUID(),
+        ownerId: principal.accountId,
+        workspaceId: principal.workspaceId,
+        profileId: principal.profileId,
+        title: body.title ?? null,
+        originalFileName: body.fileName,
+        sourceContentType: body.contentType,
+        objectKey,
+        byteSize: content.byteLength,
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: now + ARTIFACT_TTL_MS,
+        deletedAt: null,
+        editTokenHash: hash(editToken),
+        editTokenCiphertext: encryptUploadSecret(this.secretKey, editToken),
+        idempotencyKey
+      }
+      await database.query(
+        `INSERT INTO artifact_shares (
+          slug, owner_id, workspace_id, profile_id, title, original_file_name,
+          source_content_type, object_key, byte_size, created_at, updated_at, expires_at,
+          deleted_at, edit_token_hash, edit_token_ciphertext, idempotency_key
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          artifact.slug,
+          artifact.ownerId,
+          artifact.workspaceId,
+          artifact.profileId,
+          artifact.title,
+          artifact.originalFileName,
+          artifact.sourceContentType,
+          artifact.objectKey,
+          artifact.byteSize,
+          artifact.createdAt,
+          artifact.updatedAt,
+          artifact.expiresAt,
+          artifact.deletedAt,
+          artifact.editTokenHash,
+          artifact.editTokenCiphertext,
+          artifact.idempotencyKey
+        ]
+      )
       return { ...artifactItem(artifact, this.publicOrigin), editToken }
     })
   }

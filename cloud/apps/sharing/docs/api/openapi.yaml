@@ -79,7 +79,10 @@ components:
       properties:
         artifact: { $ref: '#/components/schemas/ArtifactMetadata' }
         shareUrl: { type: string, format: uri }
-        editToken: { type: string, writeOnly: true }
+        editToken:
+          type: string
+          readOnly: true
+          description: 创建及同一幂等键成功重放均返回相同令牌；列表和公开读取不返回。
     ArtifactPage:
       type: object
       required: [artifacts]
