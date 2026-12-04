@@ -6,6 +6,7 @@ import {
 import { OrcaCloudRequestError } from '../orca-profiles/cloud-auth/profile-cloud-client'
 import { readArtifactRateLimitResponse } from './artifact-cloud-rate-limit'
 import type { ArtifactRateLimitReplay } from './artifact-cloud-auth-context'
+import type { ArtifactShareScope } from './artifact-share-record-store'
 
 export type ArtifactWriteBody = {
   content: string
@@ -30,6 +31,7 @@ type ArtifactRequestOptions = {
   idempotencyKey?: string
   /** The operation's single 429 replay; without it a 429 never replays. */
   rateLimitReplay?: ArtifactRateLimitReplay
+  scope?: ArtifactShareScope
 }
 
 function sendArtifactRequest(
@@ -42,6 +44,10 @@ function sendArtifactRequest(
     method: options.method ?? 'GET',
     headers: {
       authorization: `Bearer ${token}`,
+      ...(options.scope ? { 'x-orca-profile-id': options.scope.cloudProfileId } : {}),
+      ...(options.scope?.cloudOrganizationId
+        ? { 'x-orca-workspace-id': options.scope.cloudOrganizationId }
+        : {}),
       ...(options.editToken ? { 'x-orca-edit-token': options.editToken } : {}),
       ...(options.idempotencyKey ? { 'idempotency-key': options.idempotencyKey } : {}),
       ...(options.body ? { 'content-type': 'application/json' } : {})

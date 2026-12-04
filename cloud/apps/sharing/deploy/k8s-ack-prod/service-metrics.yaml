@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: orca-cloud-sharing-metrics
+spec:
+  selector:
+    app.kubernetes.io/name: orca-cloud-sharing
+  ports:
+    - { name: metrics, port: 9091, targetPort: metrics }

@@ -88,6 +88,7 @@ describe('Orca cloud auth config read from the installed app environment', () =>
         apiBaseUrl: 'https://login.ktyun.cc',
         sessionEndpoint: 'https://login.ktyun.cc/identity/v1/device/sessions',
         refreshEndpoint: 'https://login.ktyun.cc/identity/v1/device/token/refresh',
+        capabilitiesEndpoint: 'https://orca-cloud.ktyun.cc/v1/desktop/auth/capabilities',
         relayTokenEndpoint: '',
         connectorTokenEndpoint: '',
         relayDirectorUrl: '',
