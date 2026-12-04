@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { CloudDatabase } from '@orca-cloud/cloud-database/cloud-database'
-import type { BotCloudVersion } from '../../../../src/main/bots/sharing/bot-share-client.js'
+import type { BotCloudVersion } from '../../../../src/main/bots/sharing/bot-share-contract.js'
 import type { SkillCloudVersion } from '../../../../src/shared/skills/sharing/skill-cloud-contract.js'
 import type { Principal } from './identity.js'
 import { HttpError } from './http-error.js'

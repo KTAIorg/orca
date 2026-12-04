@@ -2,18 +2,30 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BotSharedVersion } from '../../../../src/main/bots/sharing/bot-share-client.js'
-import { readBotPackageArchive } from '../../../../src/main/bots/sharing/bot-package-archive.js'
-import { parseBotTransportManifest, type BotTransportManifest } from '../../../../src/main/bots/sharing/bot-package-transport.js'
-import { extractSkillBundleArchive } from '../../../../src/main/skills/bundle-archive/skill-bundle-extraction.js'
-import { extractSkillPackageArchive } from '../../../../src/main/skills/package-archive/skill-package-extraction.js'
-import { openSkillTarGzip, parseSkillTarHeader } from '../../../../src/main/skills/package-archive/skill-package-tar.js'
+import type { BotSharedVersion } from '../../../../src/main/bots/sharing/bot-share-contract.js'
+import * as botPackageArchiveNamespace from '../../../../src/main/bots/sharing/bot-package-archive.js'
+import * as botPackageTransportNamespace from '../../../../src/main/bots/sharing/bot-package-transport.js'
+import type { BotTransportManifest } from '../../../../src/main/bots/sharing/bot-package-transport.js'
+import * as skillBundleExtractionNamespace from '../../../../src/main/skills/bundle-archive/skill-bundle-extraction.js'
+import * as skillPackageExtractionNamespace from '../../../../src/main/skills/package-archive/skill-package-extraction.js'
+import * as skillPackageTarNamespace from '../../../../src/main/skills/package-archive/skill-package-tar.js'
 import type { SkillCloudVersion } from '../../../../src/shared/skills/sharing/skill-cloud-contract.js'
-import { parseSkillBundleManifest, type SkillBundleManifestV1 } from '../../../../src/shared/skills/packages/skill-bundle-manifest.js'
-import { parseSkillPackageManifest, type SkillPackageManifestV1 } from '../../../../src/shared/skills/packages/skill-package-manifest.js'
+import * as skillBundleManifestNamespace from '../../../../src/shared/skills/packages/skill-bundle-manifest.js'
+import type { SkillBundleManifestV1 } from '../../../../src/shared/skills/packages/skill-bundle-manifest.js'
+import * as skillPackageManifestNamespace from '../../../../src/shared/skills/packages/skill-package-manifest.js'
+import type { SkillPackageManifestV1 } from '../../../../src/shared/skills/packages/skill-package-manifest.js'
+import { unwrapCommonjsNamespace } from './commonjs-namespace.js'
 import { HttpError } from './http-error.js'
 import type { ObjectStore } from './object-store.js'
 import type { VersionRecord } from './schema.js'
+
+const { readBotPackageArchive } = unwrapCommonjsNamespace(botPackageArchiveNamespace)
+const { parseBotTransportManifest } = unwrapCommonjsNamespace(botPackageTransportNamespace)
+const { extractSkillBundleArchive } = unwrapCommonjsNamespace(skillBundleExtractionNamespace)
+const { extractSkillPackageArchive } = unwrapCommonjsNamespace(skillPackageExtractionNamespace)
+const { openSkillTarGzip, parseSkillTarHeader } = unwrapCommonjsNamespace(skillPackageTarNamespace)
+const { parseSkillBundleManifest } = unwrapCommonjsNamespace(skillBundleManifestNamespace)
+const { parseSkillPackageManifest } = unwrapCommonjsNamespace(skillPackageManifestNamespace)
 
 export type PackageKind = 'skill' | 'bot'
 

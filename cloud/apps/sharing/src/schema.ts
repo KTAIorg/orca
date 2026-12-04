@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS {schema}artifact_shares (
   expires_at BIGINT NOT NULL,
   deleted_at BIGINT,
   edit_token_hash TEXT NOT NULL,
+  edit_token_ciphertext TEXT NOT NULL,
   idempotency_key TEXT NOT NULL,
   UNIQUE (owner_id, workspace_id, idempotency_key)
 );
@@ -119,6 +120,7 @@ export type ArtifactRecord = {
   expiresAt: number
   deletedAt: number | null
   editTokenHash: string
+  editTokenCiphertext: string
   idempotencyKey: string
 }
 

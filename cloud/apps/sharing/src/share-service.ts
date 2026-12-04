@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CloudDatabase } from '@orca-cloud/cloud-database/cloud-database'
-import type { BotCloudOwnedShare, BotCloudShare, BotSharedVersion } from '../../../../src/main/bots/sharing/bot-share-client.js'
+import type { BotCloudOwnedShare, BotCloudShare, BotSharedVersion } from '../../../../src/main/bots/sharing/bot-share-contract.js'
 import type { SkillCloudOwnedShare, SkillCloudShare, SkillCloudVersion } from '../../../../src/shared/skills/sharing/skill-cloud-contract.js'
 import type { Principal } from './identity.js'
 import { HttpError } from './http-error.js'

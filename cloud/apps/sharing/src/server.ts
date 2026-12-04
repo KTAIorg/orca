@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { ClientIpRateLimiter, clientIpRateLimit } from '@orca-cloud/http-admission'
 import { Hono } from 'hono'
 import type { CloudDatabase } from '@orca-cloud/cloud-database/cloud-database'
 import { ArtifactService } from './artifact-service.js'
@@ -13,7 +14,6 @@ import { registerPackageRoutes } from './package-routes.js'
 import { registerPublicRoutes } from './public-routes.js'
 import { ShareService } from './share-service.js'
 import { UploadService } from './upload-service.js'
-import { ClientIpRateLimiter, clientIpRateLimit } from '../../push/src/http/client-ip-rate-limit.js'
 
 export type SharingServerOptions = {
   database: CloudDatabase
@@ -39,7 +39,7 @@ export function createSharingServer(options: SharingServerOptions) {
     (config.storage === 'kt-file-api'
       ? new KtFileObjectStore(config.fileApiUrl, config.fileInternalToken!)
       : new MemoryObjectStore())
-  const artifacts = new ArtifactService(database, objects, config.publicOrigin, now)
+  const artifacts = new ArtifactService(database, objects, config.publicOrigin, now, config.uploadEncryptionKey)
   const catalog = new PackageCatalog(database)
   const uploads = new UploadService(database, objects, config.apiOrigin, now, config.uploadEncryptionKey)
   const shares = new ShareService(database, catalog, objects, config.publicOrigin, config.apiOrigin, now)
