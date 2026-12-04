@@ -94,9 +94,13 @@ export function takeCloudSessionTicket(
 
 export function sessionFromExchange(exchange: OrcaCloudSessionExchangeResponse): OrcaCloudSession {
   return {
+    provider: exchange.provider,
     accessToken: exchange.accessToken,
     refreshToken: exchange.refreshToken,
     expiresAt: exchange.expiresAt,
+    refreshExpiresAt: exchange.refreshExpiresAt,
+    deviceSessionId: exchange.deviceSessionId,
+    activeOrgId: exchange.cloud.activeOrgId,
     organizations: exchange.organizations,
     capabilities: exchange.capabilities,
     identity: { userId: exchange.cloud.userId, cloudProfileId: exchange.cloud.cloudProfileId }
@@ -187,9 +191,13 @@ export function commitCloudSessionRotation(
     return null
   }
   const tokens = {
+    provider: rotated.provider ?? current.session.provider,
     accessToken: rotated.accessToken,
     refreshToken: rotated.refreshToken,
-    expiresAt: rotated.expiresAt
+    expiresAt: rotated.expiresAt,
+    refreshExpiresAt: rotated.refreshExpiresAt ?? current.session.refreshExpiresAt,
+    deviceSessionId: rotated.deviceSessionId ?? current.session.deviceSessionId,
+    activeOrgId: rotated.cloud.activeOrgId
   }
   const linkUnmoved = owner.linkVersion === ticket.linkVersion
   const next = linkUnmoved

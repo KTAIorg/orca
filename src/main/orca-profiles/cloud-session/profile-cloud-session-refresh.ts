@@ -208,6 +208,7 @@ export async function readFreshOrcaCloudSession(
   const session = readCloudSession(active.profile.id, userDataPath)
   if (
     session.status !== 'found' ||
+    session.session.provider !== config.provider ||
     !sessionBelongsToProfile(session.session, active.profile.cloud)
   ) {
     return { status: 'reconnect-required' }

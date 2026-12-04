@@ -31,6 +31,7 @@ import type {
 } from '../../shared/orca-cloud-console'
 import type { OrcaCloudAuthConfig } from './cloud-auth/profile-cloud-auth-config'
 import { signInCurrentOrcaProfileWithCode } from './cloud-auth/profile-cloud-code-sign-in'
+import type { OrcaCloudSessionExchangeResponse } from './cloud-session/profile-cloud-session-exchange'
 import type { OrcaCloudAuthorizationCode } from './cloud-auth/profile-cloud-pkce'
 import type {
   CloudAccountTransition,
@@ -127,16 +128,19 @@ export class OrcaAccountService {
   /** Finishes a sign-in whose browser leg ran on another device. */
   async signInWithCode(
     config: OrcaCloudAuthConfig,
-    code: OrcaCloudAuthorizationCode,
+    code: OrcaCloudAuthorizationCode | OrcaCloudSessionExchangeResponse,
     guards: Pick<
       CloudSessionCommitGuards,
       'signal' | 'requireSealedStorage' | 'expectedLinkEpoch'
     > = {}
   ): Promise<ConnectCurrentOrcaProfileResult> {
-    const result = await signInCurrentOrcaProfileWithCode(this.userDataPath(), config, code, {
-      ...guards,
-      mayCommit: this.mayCommit
-    })
+    const result = await signInCurrentOrcaProfileWithCode(
+      this.userDataPath(),
+      this.getAuthStatus().activeProfileId,
+      config,
+      code,
+      { ...guards, mayCommit: this.mayCommit }
+    )
     if (result.status === 'connected') {
       this.hooks.onAuthMutation?.()
       this.hooks.onSignedIn?.()
@@ -149,7 +153,7 @@ export class OrcaAccountService {
     args: CreateCloudLinkedOrcaProfileArgs,
     onCreated?: (profileId: string) => void
   ): Promise<CreateCloudLinkedOrcaProfileResult> {
-    const result = await createCloudLinkedOrcaProfile(this.userDataPath(), args)
+    const result = await createCloudLinkedOrcaProfile(this.userDataPath(), args, this.openBrowser)
     if (result.status === 'created') {
       onCreated?.(result.profile.id)
       this.hooks.onAuthMutation?.()
