@@ -1,0 +1,695 @@
+openapi: 3.1.0
+info:
+  title: KT Orca Sharing API
+  version: 0.1.0
+  description: |
+    Orca Artifact、Skill 与 Bot 的分享控制面。认证使用 KT Identity 设备 Bearer；
+    授权由 Identity `/authz/can` 决定。包内容通过受信 KT 文件服务存储，
+    公开链接只提供明确发布的版本。
+servers:
+  - url: https://orca-cloud.ktyun.cc
+  - url: http://127.0.0.1:8790
+tags: [artifacts, packages, shares, identity, operations]
+components:
+  securitySchemes:
+    IdentityBearer:
+      type: http
+      scheme: bearer
+      description: KT Identity 用户设备 access token。
+    MetricsBearer:
+      type: http
+      scheme: bearer
+      description: 独立的公网 metrics 凭据，不使用 Identity 或文件服务凭据。
+  parameters:
+    ProfileHeader:
+      name: X-Orca-Profile-Id
+      in: header
+      required: false
+      schema: { type: string }
+      description: 客户端声明的云端 Profile，必须与 Identity 主体推导值一致。
+    WorkspaceHeader:
+      name: X-Orca-Workspace-Id
+      in: header
+      required: false
+      schema: { type: string }
+      description: 当前 workspace，由 Identity 授权，不接受通配符代替权限。
+    IdempotencyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' }
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' }
+  schemas:
+    Error:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string }
+    ArtifactWrite:
+      type: object
+      required: [content, contentType, fileName]
+      additionalProperties: false
+      properties:
+        content: { type: string, maxLength: 10485760 }
+        contentType: { type: string, enum: [text/html, text/markdown] }
+        fileName: { type: string, maxLength: 255 }
+        title: { type: string, maxLength: 200 }
+    ArtifactMetadata:
+      type: object
+      required: [version, slug, title, originalFileName, sourceContentType, renderedContentType, createdAt, updatedAt, expiresAt, byteSize, deletedAt]
+      properties:
+        version: { type: integer, const: 1 }
+        slug: { type: string }
+        title: { type: string, nullable: true }
+        originalFileName: { type: string, nullable: true }
+        sourceContentType: { type: string, enum: [text/html, text/markdown] }
+        renderedContentType: { type: string, const: text/html }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        byteSize: { type: integer, minimum: 0 }
+        deletedAt: { type: string, format: date-time, nullable: true }
+    Artifact:
+      type: object
+      required: [artifact, shareUrl]
+      properties:
+        artifact: { $ref: '#/components/schemas/ArtifactMetadata' }
+        shareUrl: { type: string, format: uri }
+        editToken: { type: string, writeOnly: true }
+    ArtifactPage:
+      type: object
+      required: [artifacts]
+      properties:
+        artifacts:
+          type: array
+          items: { $ref: '#/components/schemas/Artifact' }
+        nextCursor: { type: string }
+    UploadRequest:
+      type: object
+      required: [expectedArchiveSha256, expectedCompressedBytes]
+      additionalProperties: false
+      properties:
+        expectedArchiveSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        expectedCompressedBytes: { type: integer, minimum: 1, maximum: 41943040 }
+    UploadPolicy:
+      type: object
+      required: [id, policy]
+      properties:
+        id: { type: string }
+        policy:
+          type: object
+          required: [url, fields, expiresAt]
+          properties:
+            url: { type: string, format: uri }
+            fields:
+              type: object
+              required: [upload_token]
+              properties:
+                upload_token: { type: string, writeOnly: true }
+            expiresAt: { type: string, format: date-time }
+    Version:
+      type: object
+      required: [packageId, versionId, name, description, packageDigest, archiveSha256, compressedBytes, createdAt, manifest]
+      properties:
+        packageId: { type: string }
+        versionId: { type: string }
+        name: { type: string }
+        description: { type: string }
+        packageDigest: { type: string }
+        archiveSha256: { type: string }
+        compressedBytes: { type: integer }
+        createdAt: { type: string, format: date-time }
+        releaseNotes: { type: string }
+        manifest:
+          type: object
+          description: 原 Orca Skill、Skill Bundle 或 Bot transport manifest。
+          additionalProperties: true
+        publisher:
+          type: object
+          properties:
+            displayName: { type: string, nullable: true }
+        publishedAt: { type: string, format: date-time }
+    Share:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: string }
+        url: { type: string, format: uri }
+        packageId: { type: string }
+        name: { type: string }
+        description: { type: string }
+        pinnedVersionId: { type: string }
+        canonical: { type: boolean }
+        created: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    Grant:
+      type: object
+      required: [grant, version]
+      properties:
+        grant:
+          type: object
+          required: [url, expiresAt]
+          properties:
+            url: { type: string, format: uri }
+            expiresAt: { type: string, format: date-time }
+        version: { $ref: '#/components/schemas/Version' }
+    Capabilities:
+      type: object
+      properties:
+        organizations:
+          type: array
+          items:
+            type: object
+            properties:
+              orgId: { type: string }
+              name: { type: string }
+              role: { type: string }
+        capabilities:
+          type: object
+          properties:
+            flags:
+              type: object
+              additionalProperties: { type: boolean }
+            refreshedAt: { type: integer }
+            consoleOrigin: { type: string, format: uri }
+  responses:
+    BadRequest:
+      description: 请求格式或内容校验失败。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: 未认证或会话失效。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Identity 未授权、Profile 不匹配或不属于该 owner。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: 资源不存在、已撤销或已过期。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Identity、数据库或对象存储不可用。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+security:
+  - IdentityBearer: []
+paths:
+  /health:
+    get:
+      tags: [operations]
+      security: []
+      responses:
+        '200': { description: 进程存活。 }
+  /ready:
+    get:
+      tags: [operations]
+      security: []
+      responses:
+        '200': { description: 数据库和对象存储可用。 }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /version:
+    get:
+      tags: [operations]
+      security: []
+      responses:
+        '200': { description: 返回不可变服务版本。 }
+  /metrics:
+    get:
+      tags: [operations]
+      security:
+        - MetricsBearer: []
+      responses:
+        '200':
+          description: Prometheus 文本指标。
+          content:
+            text/plain: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/desktop/auth/capabilities:
+    get:
+      tags: [identity]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '200':
+          description: 当前 Identity 主体、workspace 与实际配置决定的能力。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/artifacts:
+    get:
+      tags: [artifacts]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 当前 owner 的分享分页。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArtifactPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [artifacts]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/IdempotencyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArtifactWrite' }
+      responses:
+        '201':
+          description: 创建或按幂等键返回同一 Artifact，并返回编辑令牌。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Artifact' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: 同一幂等键对应不同内容。 }
+        '413': { description: 内容超过限制。 }
+  /v1/artifacts/{slug}:
+    parameters:
+      - { name: slug, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [artifacts]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - { name: X-Orca-Edit-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArtifactWrite' }
+      responses:
+        '200':
+          description: 更新内容并延长有效期。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Artifact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [artifacts]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - { name: X-Orca-Edit-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '204': { description: 已撤销。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /a/{slug}:
+    get:
+      tags: [artifacts]
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 沙箱 HTML 或经过清理的 Markdown HTML。
+          content:
+            text/html: {}
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/skill-packages/uploads:
+    post:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/IdempotencyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UploadRequest' }
+      responses:
+        '201':
+          description: 创建或重放上传会话，返回短时 multipart 上传策略。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadPolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: 幂等冲突。 }
+  /v1/upload-contents/{id}:
+    post:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, upload_token]
+              properties:
+                file: { type: string, format: binary }
+                upload_token: { type: string, writeOnly: true }
+      responses:
+        '204': { description: 原包校验通过并已写入对象存储。 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410': { description: 上传会话已过期。 }
+        '413': { description: 压缩包超过限制。 }
+  /v1/skill-packages/uploads/{id}/finalize:
+    post:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyHeader'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                releaseNotes: { type: string, maxLength: 10000 }
+      responses:
+        '201':
+          description: 创建或返回同一不可变版本。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { $ref: '#/components/schemas/Version' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: 上传未完成、包名或版本冲突。 }
+  /v1/skill-packages/by-name/{name}:
+    get:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 当前 owner 的 Skill 包 ID。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/skill-packages/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '200': { description: 当前 owner 的包详情、版本和分享。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '204': { description: 包及其分享均已撤销。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/skill-packages/{id}/shares:
+    post:
+      tags: [packages, shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyHeader'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pinnedVersionId: { type: string }
+      responses:
+        '201':
+          description: 创建指定版本的分享链接。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  share: { $ref: '#/components/schemas/Share' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/skill-packages/{id}/versions/{versionId}/download-grants:
+    post:
+      tags: [packages, shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/ResourceId'
+        - { name: versionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 返回短时下载授权。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/skill-shares:
+    get:
+      tags: [shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '200': { description: 当前 owner 的 Skill 分享列表。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/skill-shares/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [shares]
+      security: []
+      parameters:
+        - { name: versionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 公开读取固定版本的元数据。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  share:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      version: { $ref: '#/components/schemas/Version' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 链接已指向新版本。 }
+    delete:
+      tags: [shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '204': { description: 已撤销。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/skill-shares/{id}/download-grants:
+    post:
+      tags: [shares]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: 公开链接的短时下载授权。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 链接已指向新版本。 }
+  /v1/bot-packages/by-name/{name}:
+    get:
+      tags: [packages]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 当前 owner 的 Bot 包 ID。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/bot-packages/{id}/shares:
+    post:
+      tags: [packages, shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pinnedVersionId]
+              properties:
+                mode: { type: string, const: canonical }
+                pinnedVersionId: { type: string }
+      responses:
+        '201':
+          description: 创建或移动该 Bot 的唯一规范链接。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  share: { $ref: '#/components/schemas/Share' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/bot-shares:
+    get:
+      tags: [shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '200': { description: 当前 owner 的 Bot 分享列表。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/bot-shares/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [shares]
+      security: []
+      parameters:
+        - { name: versionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 公开读取 Bot 固定版本的元数据。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  share:
+                    type: object
+                    properties:
+                      version: { $ref: '#/components/schemas/Version' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 链接已指向新版本。 }
+    patch:
+      tags: [shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersionId, pinnedVersionId]
+              properties:
+                expectedVersionId: { type: string }
+                pinnedVersionId: { type: string }
+      responses:
+        '200': { description: 规范链接已指向目标版本。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 链接已被其他更新移动。 }
+    delete:
+      tags: [shares]
+      parameters:
+        - $ref: '#/components/parameters/ProfileHeader'
+        - $ref: '#/components/parameters/WorkspaceHeader'
+      responses:
+        '204': { description: 已撤销。 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/bot-shares/{id}/download-grants:
+    post:
+      tags: [shares]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Bot 固定版本的短时下载授权。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 链接已指向新版本。 }
+  /v1/download-contents/{id}:
+    get:
+      tags: [shares]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: 下载已授权且未撤销的原包。
+          content:
+            application/vnd.orca.skill+tar+gzip:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /skills/share/{id}:
+    get:
+      tags: [shares]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Skill 公开落地页。
+          content:
+            text/html: {}
+        '404': { $ref: '#/components/responses/NotFound' }
+  /bots/share/{id}:
+    get:
+      tags: [shares]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Bot 公开落地页。
+          content:
+            text/html: {}
+        '404': { $ref: '#/components/responses/NotFound' }

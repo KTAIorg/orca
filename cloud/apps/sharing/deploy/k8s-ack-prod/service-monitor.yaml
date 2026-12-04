@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: orca-cloud-sharing
+  labels:
+    arms.prometheus.io/discovery: 'true'
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orca-cloud-sharing
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      honorLabels: true

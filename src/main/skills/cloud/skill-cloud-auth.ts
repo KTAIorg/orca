@@ -9,11 +9,12 @@ import {
   allowsArtifactCloudAuthOverride,
   resolveArtifactCloudApiUrl
 } from '../../artifacts/artifact-cloud-config'
+import type { SkillCloudRequestContext } from './skill-cloud-request'
 
 export async function runSkillCloudOperation<T>(input: {
   userDataPath: string
   options: SkillCloudOptions
-  operation(token: string, apiUrl: string): Promise<T>
+  operation(token: string, apiUrl: string, context: SkillCloudRequestContext): Promise<T>
 }): Promise<SkillCloudOperation<T>> {
   const apiUrl = resolveArtifactCloudApiUrl(input.options.apiUrl)
   const active = ensureActiveOrcaProfile(input.userDataPath)
@@ -34,12 +35,16 @@ export async function runSkillCloudOperation<T>(input: {
       throw new Error('The signed-in Orca account changed during the skill request.')
     }
   }
+  const context: SkillCloudRequestContext = {
+    profileId: stamp.cloudProfileId ?? '',
+    workspaceId: stamp.organizationId
+  }
   const override = input.options.authToken?.trim() || process.env.ORCA_CLOUD_AUTH_TOKEN?.trim()
   if (override) {
     if (!allowsArtifactCloudAuthOverride()) {
       throw new Error('Skill authentication overrides are available only in development builds.')
     }
-    const value = await input.operation(override, apiUrl)
+    const value = await input.operation(override, apiUrl, context)
     assertCurrent()
     return { status: 'ok', value }
   }
@@ -52,7 +57,7 @@ export async function runSkillCloudOperation<T>(input: {
     active,
     input.userDataPath,
     async (session) => {
-      const value = await input.operation(session.accessToken, apiUrl)
+      const value = await input.operation(session.accessToken, apiUrl, context)
       assertCurrent()
       return value
     }

@@ -1,5 +1,11 @@
 const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
-const PRODUCTION_HOSTS = new Set(['app.orca.dev', 'share.orca.dev', 'share.onorca.dev'])
+const PRODUCTION_HOSTS = new Set([
+  'app.orca.dev',
+  'share.orca.dev',
+  'share.onorca.dev',
+  'orca-cloud.ktyun.cc',
+  'orca-share.ktyun.cc'
+])
 
 /** A link's share id: a bare id, `orca://<kind>/share/<id>`, or an Orca share page's https URL. */
 function parseShareId(value: string, kind: 'skills' | 'bots'): string | null {

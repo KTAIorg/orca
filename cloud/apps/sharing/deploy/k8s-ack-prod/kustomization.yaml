@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kt-orca-prod
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.example.yaml
+  - deployment.yaml
+  - service.yaml
+  - service-metrics.yaml
+  - hpa.yaml
+  - vpa.yaml
+  - pdb.yaml
+  - service-monitor.yaml
+  - networkpolicy.yaml
+  - gateway.yaml

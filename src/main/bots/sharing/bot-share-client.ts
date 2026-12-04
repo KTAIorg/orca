@@ -3,68 +3,45 @@
 import { createHash } from 'node:crypto'
 import * as z from 'zod'
 import type {
+  BotCloudOwnedShare,
+  BotCloudShare,
+  BotCloudVersion,
+  BotSharedVersion,
+  BotShareMoved
+} from './bot-share-contract'
+import {
+  BotCloudOwnedShareSchema,
+  BotCloudShareSchema,
+  BotCloudVersionSchema,
+  BotSharedVersionSchema,
+  botShareCloudRefusal,
+  ID_PATTERN,
+  Id
+} from './bot-share-contract'
+export type {
+  BotCloudOwnedShare,
+  BotCloudShare,
+  BotCloudVersion,
+  BotSharedVersion,
+  BotShareMoved
+} from './bot-share-contract'
+import type {
   SkillCloudOperation,
   SkillCloudOptions
 } from '../../../shared/skills/sharing/skill-cloud-contract'
 import { resolveArtifactCloudApiUrl } from '../../artifacts/artifact-cloud-config'
 import { runSkillCloudOperation } from '../../skills/cloud/skill-cloud-auth'
+import { SkillCloudRequestError } from '../../skills/cloud/skill-cloud-request-error'
 import { uploadSkillPackageToSignedPolicy } from '../../skills/cloud/skill-cloud-direct-upload'
-import { skillCloudRequest } from '../../skills/cloud/skill-cloud-request'
 import {
-  SKILL_CLOUD_UNCODED_ERROR,
-  SkillCloudRequestError
-} from '../../skills/cloud/skill-cloud-request-error'
-import { BOT_SHARE_ERRORS } from '../../../shared/bots/bot-share-errors'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
-const Id = lazyZodSchema(() => z.string().regex(ID_PATTERN))
-
-const BotCloudVersionSchema = z.object({
-  packageId: Id,
-  versionId: Id,
-  /** The package name, `bot-<id>`. */
-  name: z.string(),
-  description: z.string(),
-  /** The transport manifest's botDigest. */
-  packageDigest: z.string(),
-  archiveSha256: z.string(),
-  compressedBytes: z.number(),
-  createdAt: z.string(),
-  /** The transport manifest; `displayName` is the bot's own name. */
-  manifest: z.looseObject({ displayName: z.string() })
-})
-export type BotCloudVersion = z.infer<typeof BotCloudVersionSchema>
-
-/** A version as a link serves it: who published it (null when the account has no display name) and when. */
-const BotSharedVersionSchema = BotCloudVersionSchema.extend({
-  publisher: z.object({ displayName: z.string().nullable() }),
-  publishedAt: z.string()
-})
-export type BotSharedVersion = z.infer<typeof BotSharedVersionSchema>
-
-const BotCloudShareSchema = z.object({
-  id: Id,
-  url: z.string(),
-  pinnedVersionId: Id
-})
-export type BotCloudShare = z.infer<typeof BotCloudShareSchema>
-
-const BotCloudOwnedShareSchema = BotCloudShareSchema.extend({
-  packageId: Id,
-  name: z.string(),
-  createdAt: z.string(),
-  canonical: z.boolean(),
-  pinnedVersionId: Id.optional()
-})
-export type BotCloudOwnedShare = z.infer<typeof BotCloudOwnedShareSchema>
-
+  skillCloudRequest,
+  type SkillCloudRequestContext
+} from '../../skills/cloud/skill-cloud-request'
 /** A link that no longer serves the version asked about: the owner moved it. */
-export type BotShareMoved = { moved: true }
 
 /** Runs a signed-in call; tests pass their own token and address. */
 export type BotCloudAuth = <T>(
-  operation: (token: string, apiUrl: string) => Promise<T>
+  operation: (token: string, apiUrl: string, context: SkillCloudRequestContext) => Promise<T>
 ) => Promise<SkillCloudOperation<T>>
 
 function id(value: string): string {
@@ -77,30 +54,7 @@ function id(value: string): string {
 const isStatus = (error: unknown, status: number): boolean =>
   error instanceof SkillCloudRequestError && error.statusCode === status
 
-const SIZE_REFUSALS = new Set([
-  'skill_package_compressed_size_limit',
-  'skill_package_expanded_size_limit',
-  'skill_package_total_size_limit',
-  'skill_package_storage_quota_exceeded'
-])
-
-/** The refusals the owner can act on, as share codes; anything else stays as the cloud sent it. */
-export function botShareCloudRefusal(error: unknown): unknown {
-  if (!(error instanceof SkillCloudRequestError)) {
-    return error
-  }
-  // Every bot route names its 404s, so an unnamed one is a cloud without bot routes registered.
-  if (
-    error.code === 'skill_package_bot_sharing_disabled' ||
-    (error.statusCode === 404 && error.code === SKILL_CLOUD_UNCODED_ERROR)
-  ) {
-    return new Error(BOT_SHARE_ERRORS.unavailable)
-  }
-  if (error.code === 'skill_package_bot_avatar_invalid') {
-    return new Error(BOT_SHARE_ERRORS.avatarRefused)
-  }
-  return SIZE_REFUSALS.has(error.code) ? new Error(BOT_SHARE_ERRORS.tooLarge) : error
-}
+export { botShareCloudRefusal } from './bot-share-contract'
 
 export class BotShareClient {
   constructor(
@@ -125,10 +79,11 @@ export class BotShareClient {
 
   /** The owner's bot package with this name; null when there is none. */
   findPackageId(name: string): Promise<SkillCloudOperation<string | null>> {
-    return this.options.auth(async (token, apiUrl) => {
+    return this.options.auth(async (token, apiUrl, context) => {
       const found = await this.request<{ package: { id: string } }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/bot-packages/by-name/${encodeURIComponent(name)}`
       }).catch((error: unknown) => {
         if (isStatus(error, 404)) {
@@ -149,7 +104,7 @@ export class BotShareClient {
     compressedBytes: number
     signal?: AbortSignal
   }): Promise<SkillCloudOperation<BotCloudVersion>> {
-    return this.options.auth(async (token, apiUrl) => {
+    return this.options.auth(async (token, apiUrl, context) => {
       let upload: {
         upload: {
           id: string
@@ -160,6 +115,7 @@ export class BotShareClient {
         upload = await this.request({
           apiUrl,
           authToken: token,
+          ...context,
           path: '/v1/skill-packages/uploads',
           method: 'POST',
           body: {
@@ -175,6 +131,7 @@ export class BotShareClient {
         const existing = await this.request<{ package: { versions: unknown[] } }>({
           apiUrl,
           authToken: token,
+          ...context,
           path: `/v1/skill-packages/${id(input.packageId)}`,
           signal: input.signal
         }).catch(() => null)
@@ -197,6 +154,7 @@ export class BotShareClient {
       const finalized = await this.request<{ version: unknown }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/skill-packages/uploads/${id(upload.upload.id)}/finalize`,
         method: 'POST',
         body: {},
@@ -217,10 +175,11 @@ export class BotShareClient {
     pinnedVersionId: string,
     idempotencyKey: string
   ): Promise<SkillCloudOperation<BotCloudShare & { created: boolean }>> {
-    return this.options.auth(async (token, apiUrl) => {
+    return this.options.auth(async (token, apiUrl, context) => {
       const result = await this.request<{ share: unknown }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: `/v1/bot-packages/${id(packageId)}/shares`,
         method: 'POST',
         body: { mode: 'canonical', pinnedVersionId },
@@ -237,11 +196,12 @@ export class BotShareClient {
     body: { pinnedVersionId: string; expectedVersionId: string },
     idempotencyKey: string
   ): Promise<SkillCloudOperation<BotCloudShare | BotShareMoved | null>> {
-    return this.options.auth(async (token, apiUrl) => {
+    return this.options.auth(async (token, apiUrl, context) => {
       try {
         const result = await this.request<{ share: unknown }>({
           apiUrl,
           authToken: token,
+          ...context,
           path: `/v1/bot-shares/${id(shareId)}`,
           method: 'PATCH',
           body,
@@ -262,11 +222,12 @@ export class BotShareClient {
 
   /** False when the link was already stopped. */
   revokeShare(shareId: string): Promise<SkillCloudOperation<boolean>> {
-    return this.options.auth(async (token, apiUrl) => {
+    return this.options.auth(async (token, apiUrl, context) => {
       try {
         await this.request<void>({
           apiUrl,
           authToken: token,
+          ...context,
           path: `/v1/bot-shares/${id(shareId)}`,
           method: 'DELETE'
         })
@@ -281,10 +242,11 @@ export class BotShareClient {
   }
 
   listShares(): Promise<SkillCloudOperation<BotCloudOwnedShare[]>> {
-    return this.options.auth(async (token, apiUrl) => {
+    return this.options.auth(async (token, apiUrl, context) => {
       const result = await this.request<{ shares: unknown }>({
         apiUrl,
         authToken: token,
+        ...context,
         path: '/v1/bot-shares'
       })
       return z.array(BotCloudOwnedShareSchema).parse(result.shares)

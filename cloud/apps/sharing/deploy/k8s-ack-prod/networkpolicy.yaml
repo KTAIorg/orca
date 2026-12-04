@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: orca-cloud-sharing
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: orca-cloud-sharing
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-ingress
+      ports:
+        - { port: 8790, protocol: TCP }
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: arms-prom
+      ports:
+        - { port: 9091, protocol: TCP }
+  egress:
+    - ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+        - { port: 443, protocol: TCP }
+        - { port: 5432, protocol: TCP }
+        - { port: 8080, protocol: TCP }
+        - { port: 4317, protocol: TCP }

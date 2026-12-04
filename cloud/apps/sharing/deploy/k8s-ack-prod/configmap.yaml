@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orca-cloud-sharing-config
+data:
+  KT_IDENTITY_BASE_URL: https://login.ktyun.cc
+  ORCA_SHARE_API_ORIGIN: https://orca-cloud.ktyun.cc
+  ORCA_SHARE_PUBLIC_ORIGIN: https://orca-share.ktyun.cc
+  ORCA_SHARE_FILE_API_URL: http://kt-file-api.kt-api-prod.svc.cluster.local:8080
+  ORCA_SHARE_STORAGE: kt-file-api
+  ORCA_SHARE_VERSION: '0.1.0'
+  ORCA_SHARE_HOST: 0.0.0.0
+  ORCA_SHARE_PORT: '8790'
+  ORCA_SHARE_METRICS_PORT: '9091'
+  ORCA_SHARE_TRUSTED_PROXY_HOPS: '1'
+  ORCA_SHARE_RELAY_ENABLED: 'false'
