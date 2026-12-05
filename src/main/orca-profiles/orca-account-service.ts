@@ -134,13 +134,10 @@ export class OrcaAccountService {
       'signal' | 'requireSealedStorage' | 'expectedLinkEpoch'
     > = {}
   ): Promise<ConnectCurrentOrcaProfileResult> {
-    const result = await signInCurrentOrcaProfileWithCode(
-      this.userDataPath(),
-      this.getAuthStatus().activeProfileId,
-      config,
-      code,
-      { ...guards, mayCommit: this.mayCommit }
-    )
+    const result = await signInCurrentOrcaProfileWithCode(this.userDataPath(), config, code, {
+      ...guards,
+      mayCommit: this.mayCommit
+    })
     if (result.status === 'connected') {
       this.hooks.onAuthMutation?.()
       this.hooks.onSignedIn?.()

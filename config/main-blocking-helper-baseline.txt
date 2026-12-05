@@ -811,7 +811,7 @@
 3 src/main/orca-profiles/cloud-auth/profile-cloud-code-sign-in.ts
 11 src/main/orca-profiles/cloud-auth/profile-cloud-dev-service.ts
 19 src/main/orca-profiles/cloud-auth/profile-cloud-index.ts
-23 src/main/orca-profiles/cloud-auth/profile-cloud-service.ts
+30 src/main/orca-profiles/cloud-auth/profile-cloud-service.ts
 1 src/main/orca-profiles/cloud-console/cloud-console-link.ts # click-time console link reads the profile index once
 5 src/main/orca-profiles/cloud-org/profile-cloud-org-members-service.ts
 2 src/main/orca-profiles/cloud-org/profile-cloud-org-selection.ts
@@ -819,7 +819,7 @@
 21 src/main/orca-profiles/cloud-session/profile-cloud-session-owner.ts
 6 src/main/orca-profiles/cloud-session/profile-cloud-session-refresh.ts
 6 src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts
-9 src/main/orca-profiles/orca-account-service.ts # +1 openConsole, +2 accountDeletionPreview/Start: click-time actions read the profile index once
+10 src/main/orca-profiles/orca-account-service.ts # +1 openConsole, +2 accountDeletionPreview/Start: click-time actions read the profile index once
 1 src/main/orca-profiles/profile-account-user-id.ts
 21 src/main/orca-profiles/profile-index-store.ts # writeRollingFileBackup replaces copyFileSync (main-sync-fs 12 -> 11)
 1 src/main/orca-profiles/profile-storage-paths.ts
