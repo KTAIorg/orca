@@ -232,13 +232,9 @@ describe('KT Identity device sign-in', () => {
     expect(exchange.capabilities.flags).toMatchObject({ 'share.create': true, 'relay.use': false })
     expect(exchange.deviceSessionId).toBe('device-1')
 
-    const committed = await signInCurrentOrcaProfileWithCode(
-      userDataPath,
-      ensureActiveOrcaProfile(userDataPath).profile.id,
-      config,
-      exchange,
-      { requireSealedStorage: true }
-    )
+    const committed = await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange, {
+      requireSealedStorage: true
+    })
     expect(committed.status).toBe('connected')
     if (committed.status !== 'connected') {
       throw new Error('expected the KT session to be committed')
