@@ -9,7 +9,7 @@ import { BOT_MASCOT_IDS, BOT_AVATAR_FILE, mascotAvatar } from '../bot-avatar'
 import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_TOOL_HEADER_NAME_PATTERN, BOT_TOOL_NAME_PATTERN, BotToolUrl } from '../bot-tools'
-import { BOT_AGENTS, BotNameSchema, type BotAgent } from '../bot-types'
+import { BOT_AGENTS, BotNameSchema, type BotAgent } from './bot-agent-identity'
 import { validateSkillPackageName } from '../skills/packages/skill-package-manifest'
 import type { BotTextFlagKind } from './bot-text-scan'
 

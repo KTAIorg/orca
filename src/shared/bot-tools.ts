@@ -2,7 +2,7 @@
 // mechanism, beside the ones it inherits from its owner's Claude Code or Codex.
 import * as z from 'zod'
 import type { BotToolSignInStatus } from './bot-tool-sign-in'
-import type { BotAgent } from './bot-types'
+import type { BotAgent } from './bots/bot-agent-identity'
 import { englishTranslate, type CopyTranslate } from './i18n/english-translate'
 import { lazyZodSchema } from './schema/lazy-zod-schema'
 
