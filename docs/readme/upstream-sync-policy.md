@@ -3,9 +3,10 @@
 ## 血缘与远端
 
 - 上游：`https://github.com/stablyai/orca.git`，只读，remote 名为 `upstream`。
-- KT fork：`KTAIorg/orca`（待 GitHub 授权创建后接入），remote 名为 `origin`。
+- KT fork：`KTAIorg/orca`，remote 名为 `origin`，用于上游协作。
+- 生产代码源目标为 `kt-server/orca`，必须经 GitLab 原生 GitHub Importer 保留历史并验收后启用；不得以裸推送替代。
 - 保留完整上游 Git 历史，不使用 ZIP 或 squash 快照。
-- 基线版本：`v1.4.288`；不因为追求新版本而把不兼容的上游改动混入身份与分享改造。
+- 基线版本：`v1.4.294`；同步以正式 release tag 为准，不直接追随上游 main HEAD。
 
 ## 同步策略
 
