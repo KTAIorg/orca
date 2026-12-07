@@ -24,6 +24,7 @@ describe('KT Orca sharing API', () => {
   let database: CloudDatabase
   let config: SharingConfig
   let app: ReturnType<typeof createSharingServer>['app']
+  let metricsApp: ReturnType<typeof createSharingServer>['metricsApp']
   let allowShare: boolean
 
   beforeEach(async () => {
@@ -77,12 +78,14 @@ describe('KT Orca sharing API', () => {
       ORCA_SHARE_TRUSTED_PROXY_HOPS: '0'
     })
     database = await openInMemoryCloudDatabase(sharingSchemaStatements(false))
-    app = createSharingServer({
+    const server = createSharingServer({
       database,
       config,
       objects: new MemoryObjectStore(),
       identity: new KtIdentityClient(identityBaseUrl)
-    }).app
+    })
+    app = server.app
+    metricsApp = server.metricsApp
   })
 
   afterEach(async () => {
@@ -240,6 +243,12 @@ describe('KT Orca sharing API', () => {
     const metrics = await request('/metrics', { token: 'metrics-test' })
     expect(metrics.status).toBe(200)
     expect(await metrics.text()).toContain('orca_sharing_service_info')
+    expect((await metricsApp.request('/metrics')).status).toBe(401)
+    const separateMetrics = await metricsApp.request('/metrics', {
+      headers: { authorization: 'Bearer metrics-test' }
+    })
+    expect(separateMetrics.status).toBe(200)
+    expect(await separateMetrics.text()).toContain('orca_sharing_service_info')
     expect((await request('/ready')).status).toBe(200)
   })
 

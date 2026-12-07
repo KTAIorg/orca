@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { ClientIpRateLimiter, clientIpRateLimit } from '@orca-cloud/http-admission'
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { CloudDatabase } from '@orca-cloud/cloud-database/cloud-database'
 import { ArtifactService } from './artifact-service.js'
 import { registerArtifactRoutes } from './artifact-routes.js'
@@ -75,12 +75,15 @@ export function createSharingServer(options: SharingServerOptions) {
     }
   })
   app.get('/version', (context) => context.json({ service: 'sharing', version: config.version }))
-  app.get('/metrics', (context) => {
+  const metrics = (context: Context): Response => {
+    context.header('cache-control', 'no-store')
     if (!config.metricsToken || !metricsTokenIsValid(context.req.header('authorization'), config.metricsToken)) {
       return context.json({ code: 'unauthorized' }, 401)
     }
     return context.body(metricsText(), 200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' })
-  })
+  }
+  const metricsApp = new Hono().get('/metrics', metrics)
+  app.get('/metrics', metrics)
   app.get('/v1/desktop/auth/capabilities', async (context) => {
     const principal = await authenticate(context, identity, false)
     const [account, share, relay] = await Promise.all([
@@ -129,5 +132,5 @@ export function createSharingServer(options: SharingServerOptions) {
     return `${lines.join('\n')}\n`
   }
 
-  return { app, metricsText }
+  return { app, metricsApp, metricsText }
 }
