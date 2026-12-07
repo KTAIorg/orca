@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { NativeChatAgent } from '../agent-launch/permissions/agent-chat-permission-support'
+import type { NativeChatAgent } from '../agent-launch/permissions/native-chat-agent'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 /** Native-chat agents a bot cannot run on yet; each waits on a live check of its preamble delivery. */

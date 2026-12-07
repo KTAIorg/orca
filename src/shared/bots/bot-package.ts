@@ -2,8 +2,8 @@
 // pure mapping from a parsed package to the bot it creates. No filesystem work here.
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import type { AutomationBotResultsTo } from '../automation-bot-target'
-import { AUTOMATION_EVENT_KINDS } from '../automation-event-triggers'
+import type { AutomationBotResultsTo } from '../automation-bot-result-target'
+import { AUTOMATION_EVENT_KINDS } from '../automation-event-catalog'
 import { GOOGLE_EVENT_SOURCES } from '../automation-google-triggers'
 import { BOT_MASCOT_IDS, BOT_AVATAR_FILE, mascotAvatar } from '../bot-avatar'
 import { BotAvatarColorSchema } from './bot-avatar-color'

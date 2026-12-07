@@ -1,7 +1,9 @@
+import { NATIVE_CHAT_AGENTS, type NativeChatAgent } from './native-chat-agent'
 import type {
   AgentChatPermissionChoice,
   AgentChatPermissionMode
 } from './agent-chat-permission-mode'
+export { NATIVE_CHAT_AGENTS, type NativeChatAgent } from './native-chat-agent'
 /** The modes one agent's chats offer. */
 export type AgentChatPermissionModeSupport = {
   modes: readonly AgentChatPermissionMode[]
@@ -29,37 +31,6 @@ const ASK_WHEN_NEEDED_CHAT_PERMISSION_MODES: AgentChatPermissionModeSupport = {
 const EDIT_ACCEPTING_CHAT_PERMISSION_MODES: AgentChatPermissionModeSupport = {
   modes: ['ask', 'accept-edits', 'full-access']
 }
-
-/** Every agent that has a native chat. */
-export const NATIVE_CHAT_AGENTS = [
-  'claude',
-  'codex',
-  'grok',
-  'opencode',
-  'opencode2',
-  'omp',
-  'copilot',
-  'cursor',
-  'kimi',
-  'kiro',
-  'pi',
-  'antigravity',
-  'hermes',
-  'goose',
-  'aug',
-  'kilo',
-  'mimo-code',
-  'gemini',
-  'droid',
-  'qwen-code',
-  'cline',
-  'devin',
-  'codebuddy',
-  'dsh',
-  'qoder-cn'
-] as const
-
-export type NativeChatAgent = (typeof NATIVE_CHAT_AGENTS)[number]
 
 const AGENT_CHAT_PERMISSION_MODES_BY_AGENT: Record<
   NativeChatAgent,

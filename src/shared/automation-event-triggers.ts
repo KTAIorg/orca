@@ -1,3 +1,5 @@
+import { AUTOMATION_EVENT_KINDS } from './automation-event-catalog'
+import type { AutomationEventKind, AutomationEventSource } from './automation-event-catalog'
 import type { Automation } from './automations/automation-definition'
 import type { AutomationRun } from './automations/history/automation-run'
 import { hookIdOfRule, type WebhookFilters } from './connector-webhook-contract'
@@ -11,42 +13,11 @@ import {
   type GoogleEventSource
 } from './automation-google-triggers'
 
-/**
- * What each source can start a bot automation on. Anyone in a place the bot and its owner are in may
- * fire one, unless its `from` names people; Who can ask gates only asking the bot.
- */
-export const AUTOMATION_EVENT_KINDS = {
-  slack: ['mentioned', 'message', 'reaction'],
-  github: [
-    'issue_opened',
-    'pr_opened',
-    'pr_pushed',
-    'pr_merged',
-    'comment',
-    'review_comment',
-    'review',
-    'mentioned',
-    'review_requested',
-    'assigned',
-    'ci_failed',
-    'ci_passed',
-    'ci_finished',
-    'pr_conflicted',
-    'pr_closed',
-    'pr_ready',
-    'labeled',
-    'issue_closed',
-    'deploy_finished',
-    'security_alert',
-    'workflow_finished'
-  ],
-  linear: ['assigned', 'mentioned', 'issue_created', 'issue_moved'],
-  // The automation's own URL; whoever holds its key or signature can call it.
-  webhook: ['call'],
-  // Checked on the host that holds the Google sign-in; never sent to Orca Cloud.
-  gmail: ['new_email'],
-  calendar: ['starting_soon']
-} as const
+export {
+  AUTOMATION_EVENT_KINDS,
+  type AutomationEventKind,
+  type AutomationEventSource
+} from './automation-event-catalog'
 
 /**
  * The one event a rule's `fromOwner` may take. On GitHub the bot works as its owner, so the owner's
@@ -60,15 +31,6 @@ export function takesOwnEvents(trigger: { source: string; event: string }): bool
     (kind) => kind.source === trigger.source && kind.event === trigger.event
   )
 }
-
-export type AutomationEventSource = keyof typeof AUTOMATION_EVENT_KINDS
-/** One source's event, as `AUTOMATION_EVENT_KINDS` lists it. */
-export type AutomationEventKind = {
-  [Source in AutomationEventSource]: {
-    source: Source
-    event: (typeof AUTOMATION_EVENT_KINDS)[Source][number]
-  }
-}[AutomationEventSource]
 
 /** A source and event read as text (a shared bot's suggestion), when they name a real event. */
 export function automationEventKind(source: string, event: string): AutomationEventKind | null {
