@@ -4,6 +4,7 @@
     "noEmit": true,
     "rootDir": "../../..",
     "paths": {
+      "@noble/hashes/*": ["./node_modules/@noble/hashes/*"],
       "@xterm/xterm": ["./node_modules/@xterm/xterm"],
       "smol-toml": ["./node_modules/smol-toml"],
       "tweetnacl": ["./node_modules/tweetnacl"],

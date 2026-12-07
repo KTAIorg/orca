@@ -1,5 +1,4 @@
 import { serve } from '@hono/node-server'
-import { Hono } from 'hono'
 import { openCloudDatabase } from '@orca-cloud/cloud-database/cloud-database'
 import { readSharingConfig } from './config.js'
 import { sharingSchemaStatements } from './schema.js'
@@ -22,13 +21,11 @@ const database = await openCloudDatabase({
       }
     : {})
 })
-const { app, metricsText } = createSharingServer({ database, config })
+const { app, metricsApp } = createSharingServer({ database, config })
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port })
 const metricsServer = config.metricsPort
   ? serve({
-      fetch: new Hono().get('/metrics', (context) =>
-        context.body(metricsText(), 200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' })
-      ).fetch,
+      fetch: metricsApp.fetch,
       hostname: config.host,
       port: config.metricsPort
     })
