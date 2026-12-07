@@ -1,0 +1,16 @@
+include:
+  - project: 'KTAIorg/kt-gitlab-ci'
+    ref: 'cloud-v2'
+    file: '/templates/cloud-auto.gitlab-ci.yml'
+
+variables:
+  KT_GITOPS_SERVICE: 'orca-cloud-sharing'
+  KT_DOCKERFILE: 'cloud/apps/sharing/Dockerfile'
+  KT_GITOPS_PROD_ENABLED: 'true'
+  KT_KANIKO_EXTRA_ARGS: '--snapshot-mode=redo --compressed-caching=false'
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+test:node:
+  script:
+    - pnpm install --frozen-lockfile
+    - pnpm check:changed --base=origin/main
