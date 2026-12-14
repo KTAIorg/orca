@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -62,8 +63,11 @@ describe('KT Identity device sign-in', () => {
   let onApprovalPoll: (() => void) | undefined
   let onCapabilitiesRequest: (() => void) | undefined
   let orcaLogoutBodies: unknown[]
-  let walletMode: 'ok' | 'empty' | 'invalid' | 'revoked' | 'offline'
+  let walletMode: 'ok' | 'empty' | 'invalid' | 'revoked' | 'offline' | 'unsupported'
   let walletRequests: { path: string; authorization?: string; tokenName?: string }[]
+  let ensureMode: 'ok' | 'unauthorized' | 'invalid'
+  let ensureRequests: { authorization?: string; body?: unknown }[]
+  let managedRelayKey: string
 
   beforeEach(async () => {
     approvalStatus = 'approved'
@@ -84,6 +88,9 @@ describe('KT Identity device sign-in', () => {
     orcaLogoutBodies = []
     walletMode = 'ok'
     walletRequests = []
+    ensureMode = 'ok'
+    ensureRequests = []
+    managedRelayKey = randomUUID()
     vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-kt-identity-'))
     setSecretStore({
@@ -114,7 +121,7 @@ describe('KT Identity device sign-in', () => {
             user_code: '123456',
             opaque_code: `opaque-${loginCount}`,
             login_url: verificationUrl,
-            login_deeplink: verificationUrl,
+            login_deeplink: 'tg://resolve?domain=kt_official_service_bot&start=login_test',
             status: 'pending',
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             interval: approvalIntervalSeconds
@@ -186,11 +193,30 @@ describe('KT Identity device sign-in', () => {
           })
           return
         }
+        if (req.method === 'GET' && req.url === '/identity/v1/auth/introspect') {
+          write(200, {
+            active: true,
+            principalKind: 'user',
+            accountId: 'kt-account-1',
+            accountNo: 'KT-001',
+            expiresAt: new Date(Date.now() + 3_600_000).toISOString()
+          })
+          return
+        }
         if (req.method === 'GET' && req.url === '/v1/desktop/auth/capabilities') {
           onCapabilitiesRequest?.()
           write(capabilityStatus, {
             capabilities: { flags: { 'share.create': true, 'relay.use': true }, refreshedAt: 1 }
           })
+          return
+        }
+        if (req.method === 'POST' && req.url === '/api/iam/token/ensure') {
+          ensureRequests.push({ authorization: req.headers.authorization, body })
+          const status = ensureMode === 'unauthorized' ? 401 : 200
+          write(
+            status,
+            ensureMode === 'invalid' ? { data: {} } : { data: { key: managedRelayKey } }
+          )
           return
         }
         if (
@@ -203,12 +229,20 @@ describe('KT Identity device sign-in', () => {
             authorization: req.headers.authorization,
             tokenName: typeof tokenName === 'string' ? tokenName : undefined
           })
-          const status = walletMode === 'revoked' ? 401 : walletMode === 'offline' ? 503 : 200
+          const status =
+            walletMode === 'unsupported' &&
+            req.headers.authorization !== `Bearer ${managedRelayKey}`
+              ? 404
+              : walletMode === 'revoked'
+                ? 401
+                : walletMode === 'offline'
+                  ? 503
+                  : 200
           if (req.url === '/api/usage/account/') {
             write(status, {
               success: true,
               data: {
-                quota: walletMode === 'invalid' ? 'invalid' : 12_500_000,
+                remain_quota: walletMode === 'invalid' ? 'invalid' : 12_500_000,
                 used_quota: 3_750_000
               }
             })
@@ -219,7 +253,7 @@ describe('KT Identity device sign-in', () => {
                 recent_topups:
                   walletMode === 'empty'
                     ? []
-                    : [{ trade_no: 'topup-fixture-1', amount: 20, created_at: 1_767_438_600 }]
+                    : [{ trade_no: 'topup-fixture-1', usd: 20, create_time: 1_767_438_600 }]
               }
             })
           }
@@ -647,8 +681,51 @@ describe('KT Identity device sign-in', () => {
       userDataPath: () => userDataPath
     })
     walletMode = mode
+    ensureMode = mode === 'revoked' ? 'unauthorized' : 'ok'
 
     await expect(account.wallet()).resolves.toEqual({ status })
+  })
+
+  it('falls back to a managed orca relay key only for wallet reads', async () => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange)
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+    walletMode = 'unsupported'
+
+    const result = await account.wallet()
+
+    expect(result).toMatchObject({ status: 'ok', wallet: { balanceUsd: 25, usedUsd: 7.5 } })
+    expect(ensureRequests).toEqual([{ authorization: 'Bearer access-1', body: { name: 'orca' } }])
+    expect(walletRequests).toHaveLength(4)
+    expect(
+      walletRequests.slice(0, 2).every((request) => request.authorization === 'Bearer access-1')
+    ).toBe(true)
+    expect(
+      walletRequests
+        .slice(2)
+        .every((request) => request.authorization === `Bearer ${managedRelayKey}`)
+    ).toBe(true)
+    expect(JSON.stringify(result)).not.toContain(managedRelayKey)
+    expect(JSON.stringify(result)).not.toContain('access-1')
+  })
+
+  it('uses the invalid state without stale data when ensure returns no managed key', async () => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange)
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+    walletMode = 'unsupported'
+    ensureMode = 'invalid'
+
+    const result = await account.wallet()
+
+    expect(result).toEqual({ status: 'invalid' })
+    expect(JSON.stringify(result)).not.toContain(managedRelayKey)
   })
 
   it('does not query NewAPI for an official Orca account backend', async () => {

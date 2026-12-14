@@ -2,8 +2,7 @@ import type { KtIdentityWalletResult } from '../../../shared/orca-profiles/kt-id
 import { OrcaCloudRequestError } from '../cloud-auth/orca-cloud-request-error'
 import { getOrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import { readKtIdentityWallet } from './kt-identity-wallet-client'
-import { runWithFreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
-import { readActiveOrcaProfile } from './kt-identity-human-access'
+import { readCurrentKtIdentityHumanAccess } from './kt-identity-human-access'
 
 export async function getCurrentKtIdentityWallet(
   userDataPath: string
@@ -12,21 +11,12 @@ export async function getCurrentKtIdentityWallet(
   if (!configState.configured || configState.config.provider !== 'kt-identity') {
     return { status: 'unavailable' }
   }
-  const active = await readActiveOrcaProfile(userDataPath)
-  if (!active) {
-    return { status: 'reconnect-required' }
-  }
   try {
-    const result = await runWithFreshOrcaCloudSession(
-      configState.config,
-      active,
-      userDataPath,
-      (session) => readKtIdentityWallet(configState.config, session)
-    )
-    if (result.status === 'reconnect-required') {
+    const access = await readCurrentKtIdentityHumanAccess(userDataPath)
+    if (!access) {
       return { status: 'reconnect-required' }
     }
-    return { status: 'ok', wallet: result.value }
+    return { status: 'ok', wallet: await readKtIdentityWallet(access) }
   } catch (error) {
     if (error instanceof OrcaCloudRequestError) {
       if (error.statusCode === 401 || error.statusCode === 403) {
@@ -42,7 +32,9 @@ export async function getCurrentKtIdentityWallet(
     }
     if (
       error instanceof SyntaxError ||
-      (error instanceof Error && error.message.startsWith('invalid_kt_identity_wallet'))
+      (error instanceof Error &&
+        (error.message.startsWith('invalid_kt_identity_wallet') ||
+          error.message === 'invalid_kt_managed_access'))
     ) {
       return { status: 'invalid' }
     }

@@ -19,6 +19,7 @@ import type {
   SignOutCurrentOrcaProfileResult
 } from '../../../shared/orca-profiles/orca-profiles'
 import type { KtIdentityWalletResult } from '../../../shared/orca-profiles/kt-identity-wallet'
+import type { KtIdentityModelProbeResult } from '../../../shared/orca-profiles/kt-identity-model-probe'
 import {
   createLocalOrcaProfile,
   getOrcaProfileListState,
@@ -254,6 +255,10 @@ export function registerOrcaProfileActionHandlers(
   )
 
   ipc.handle('orcaProfiles:wallet', (): Promise<KtIdentityWalletResult> => orcaAccount.wallet())
+
+  ipc.handle('orcaProfiles:testKtModel', (): Promise<KtIdentityModelProbeResult> =>
+    orcaAccount.testKtModel()
+  )
 
   ipc.handle('orcaProfiles:signOutCurrent', (): Promise<SignOutCurrentOrcaProfileResult> =>
     orcaAccount.signOut()

@@ -8,8 +8,57 @@ import type {
   KtIdentityWalletResult,
   KtIdentityWallet
 } from '../../../../../../shared/orca-profiles/kt-identity-wallet'
+import type { KtIdentityModelProbeResult } from '../../../../../../shared/orca-profiles/kt-identity-model-probe'
 
 export type KtIdentityWalletViewState = KtIdentityWalletResult | { status: 'loading' }
+export type KtModelProbeViewState = { status: 'idle' | 'loading' } | KtIdentityModelProbeResult
+
+function ModelProbeMessage({ view }: { view: KtModelProbeViewState }): React.JSX.Element | null {
+  const t = useTranslate()
+  if (view.status === 'idle') {
+    return null
+  }
+  if (view.status === 'loading') {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <LoadingSpinner className="size-4" />
+        {t('auto.components.settings.orcaAccount.modelProbeLoading', 'Testing KT model…')}
+      </div>
+    )
+  }
+  if (view.status === 'success') {
+    return (
+      <p className="text-sm text-muted-foreground wrap-anywhere">
+        {t('auto.components.settings.orcaAccount.modelProbeSuccess', '{{model}}: {{content}}', {
+          model: view.model,
+          content: view.content
+        })}
+      </p>
+    )
+  }
+  if (view.status === 'error') {
+    const message = {
+      'invalid-session': t(
+        'auto.components.settings.orcaAccount.modelProbeReconnect',
+        'Your KT session expired. Sign in again to test a model.'
+      ),
+      'no-model': t(
+        'auto.components.settings.orcaAccount.modelProbeNoModel',
+        'No allowed KT model is available for this account.'
+      ),
+      offline: t(
+        'auto.components.settings.orcaAccount.modelProbeOffline',
+        'The KT model service can’t be reached. Check your connection and try again.'
+      ),
+      invalid: t(
+        'auto.components.settings.orcaAccount.modelProbeInvalid',
+        'The KT model service returned an invalid response. Try again.'
+      )
+    }[view.reason]
+    return <p className="text-sm text-muted-foreground">{message}</p>
+  }
+  return null
+}
 
 function WalletContent({
   view,
@@ -101,14 +150,17 @@ function WalletData({ wallet, locale }: { wallet: KtIdentityWallet; locale: stri
 
 export function KtIdentityWalletView({
   view,
-  onRefresh
+  onRefresh,
+  probe
 }: {
   view: KtIdentityWalletViewState
   onRefresh: () => void
+  probe: { state: KtModelProbeViewState; onTest: () => void }
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
   const loading = view.status === 'loading'
+  const probing = probe.state.status === 'loading'
   return (
     <section className="space-y-3" aria-live="polite">
       <SettingsSubsectionHeader
@@ -118,20 +170,41 @@ export function KtIdentityWalletView({
           'Balance, usage, and recent topups from your KT account.'
         )}
         action={
-          <Button type="button" variant="outline" size="sm" disabled={loading} onClick={onRefresh}>
-            {loading ? <LoadingSpinner className="size-4" /> : <RefreshCw />}
-            {t('auto.components.settings.orcaAccount.walletRefresh', 'Refresh')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={probing}
+              onClick={probe.onTest}
+            >
+              {probing && <LoadingSpinner className="size-4" />}
+              {t('auto.components.settings.orcaAccount.modelProbeAction', 'Test KT model')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={onRefresh}
+            >
+              {loading ? <LoadingSpinner className="size-4" /> : <RefreshCw />}
+              {t('auto.components.settings.orcaAccount.walletRefresh', 'Refresh')}
+            </Button>
+          </div>
         }
       />
       <WalletContent view={view} locale={locale} />
+      <ModelProbeMessage view={probe.state} />
     </section>
   )
 }
 
 export function KtIdentityWalletSettings(): React.JSX.Element {
   const [view, setView] = useState<KtIdentityWalletViewState>({ status: 'loading' })
+  const [probe, setProbe] = useState<KtModelProbeViewState>({ status: 'idle' })
   const generation = useRef(0)
+  const probeGeneration = useRef(0)
   const refresh = useCallback(async (): Promise<void> => {
     const current = ++generation.current
     setView({ status: 'loading' })
@@ -146,13 +219,34 @@ export function KtIdentityWalletSettings(): React.JSX.Element {
       }
     }
   }, [])
+  const testModel = useCallback(async (): Promise<void> => {
+    const current = ++probeGeneration.current
+    setProbe({ status: 'loading' })
+    try {
+      const result = await window.api.orcaProfiles.testKtModel()
+      if (probeGeneration.current === current) {
+        setProbe(result)
+      }
+    } catch {
+      if (probeGeneration.current === current) {
+        setProbe({ status: 'error', reason: 'offline' })
+      }
+    }
+  }, [])
 
   useEffect(() => {
     void refresh()
     return () => {
       generation.current += 1
+      probeGeneration.current += 1
     }
   }, [refresh])
 
-  return <KtIdentityWalletView view={view} onRefresh={() => void refresh()} />
+  return (
+    <KtIdentityWalletView
+      view={view}
+      onRefresh={() => void refresh()}
+      probe={{ state: probe, onTest: () => void testModel() }}
+    />
+  )
 }

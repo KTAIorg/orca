@@ -56,6 +56,7 @@ export function createWebOrcaProfilesApi(): Partial<PreloadApi> {
         auth: await webOrcaProfileAuthStatus()
       }),
       wallet: async () => ({ status: 'unavailable' }),
+      testKtModel: async () => ({ status: 'error', reason: 'invalid-session' }),
       signOutCurrent: async () => ({
         status: 'signed-out',
         auth: await webOrcaProfileAuthStatus(),

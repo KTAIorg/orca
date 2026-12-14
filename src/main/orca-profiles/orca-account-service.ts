@@ -13,6 +13,7 @@ import type {
   SignOutCurrentOrcaProfileResult
 } from '../../shared/orca-profiles/orca-profiles'
 import type { KtIdentityWalletResult } from '../../shared/orca-profiles/kt-identity-wallet'
+import type { KtIdentityModelProbeResult } from '../../shared/orca-profiles/kt-identity-model-probe'
 import { getProfileUserDataPath } from './profile-storage-paths'
 import {
   connectCurrentOrcaProfile,
@@ -40,6 +41,7 @@ import type {
   CloudSessionCommitGuards
 } from './cloud-session/profile-cloud-session-commit'
 import { getCurrentKtIdentityWallet } from './kt-identity/kt-identity-wallet-service'
+import { testCurrentKtIdentityModel } from './kt-identity/kt-identity-model-probe'
 
 /** Side effects every account change must run, whichever caller (window or runtime RPC) made it. */
 export type OrcaAccountLifecycleHooks = {
@@ -167,6 +169,10 @@ export class OrcaAccountService {
 
   wallet(): Promise<KtIdentityWalletResult> {
     return getCurrentKtIdentityWallet(this.userDataPath())
+  }
+
+  testKtModel(): Promise<KtIdentityModelProbeResult> {
+    return testCurrentKtIdentityModel(this.userDataPath())
   }
 
   accountDeletionPreview(): Promise<AccountDeletionPreviewResult> {

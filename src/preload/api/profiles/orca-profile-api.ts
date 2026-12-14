@@ -28,6 +28,7 @@ import type {
   OrcaCloudConsoleOpenResult
 } from '../../../shared/orca-cloud-console'
 import type { KtIdentityWalletResult } from '../../../shared/orca-profiles/kt-identity-wallet'
+import type { KtIdentityModelProbeResult } from '../../../shared/orca-profiles/kt-identity-model-probe'
 
 export type OrcaProfileApi = {
   /** True when main detected an OS managed policy at birth, before async authStatus resolves. */
@@ -55,6 +56,7 @@ export type OrcaProfileApi = {
   cancelSignIn: () => Promise<void>
   refreshAuth: () => Promise<RefreshCurrentOrcaProfileAuthResult>
   wallet: () => Promise<KtIdentityWalletResult>
+  testKtModel: () => Promise<KtIdentityModelProbeResult>
   signOutCurrent: () => Promise<SignOutCurrentOrcaProfileResult>
   selectOrg: (args: SelectOrcaProfileOrgArgs) => Promise<SelectOrcaProfileOrgResult>
   /** Opens a web console page in the system browser, signed in when auth issues a ticket. */

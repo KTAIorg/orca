@@ -100,7 +100,7 @@ async function requestKtIdentity(
 function parseChallenge(value: unknown): KtIdentityChallenge {
   const body = record(value)
   const verificationUrl = cleanCloudServiceUrl(
-    requiredString(body.login_deeplink || body.login_url, 'verification_url'),
+    requiredString(body.login_url || body.login_deeplink, 'verification_url'),
     !isPackagedOrcaBuild()
   )
   if (!verificationUrl) {

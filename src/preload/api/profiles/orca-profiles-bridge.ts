@@ -62,6 +62,7 @@ export const orcaProfilesApi = {
   cancelSignIn: () => ipcRenderer.invoke('orcaProfiles:cancelSignIn'),
   refreshAuth: () => ipcRenderer.invoke('orcaProfiles:refreshAuth'),
   wallet: () => ipcRenderer.invoke('orcaProfiles:wallet'),
+  testKtModel: () => ipcRenderer.invoke('orcaProfiles:testKtModel'),
   signOutCurrent: () => ipcRenderer.invoke('orcaProfiles:signOutCurrent'),
   selectOrg: (args) => ipcRenderer.invoke('orcaProfiles:selectOrg', args),
   openCloudConsole: (args) => ipcRenderer.invoke('orcaProfiles:openCloudConsole', args),

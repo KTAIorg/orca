@@ -67,9 +67,16 @@ function normalizeTopup(value: unknown): KtIdentityTopup {
   const quota = numberField(item, ['quota', 'amount_quota', 'amountQuota'])
   const amountUsd =
     quota === undefined
-      ? requiredNumber(item, ['amount_usd', 'amountUsd', 'amount'])
+      ? requiredNumber(item, ['usd', 'amount_usd', 'amountUsd', 'amount'])
       : quota / QUOTA_PER_USD
-  const createdAt = timestamp(item.created_at ?? item.createdAt ?? item.timestamp ?? item.time)
+  const createdAt = timestamp(
+    item.create_time ??
+      item.complete_time ??
+      item.created_at ??
+      item.createdAt ??
+      item.timestamp ??
+      item.time
+  )
   const tradeNo = item.trade_no ?? item.tradeNo ?? item.id
   return {
     tradeNo:
@@ -99,7 +106,15 @@ export function normalizeKtIdentityWallet(
 ): KtIdentityWallet {
   const usage = responseData(usageResponse)
   const summary = responseData(summaryResponse)
-  const balanceQuota = requiredNumber(usage, ['quota', 'balance_quota', 'balanceQuota'])
+  const balanceQuota = requiredNumber(usage, [
+    'remain_quota',
+    'remainQuota',
+    'remaining_quota',
+    'remainingQuota',
+    'quota',
+    'balance_quota',
+    'balanceQuota'
+  ])
   const usedQuota = requiredNumber(usage, ['used_quota', 'usedQuota'])
   const rawTopups =
     summary.recent_topups ?? summary.recentTopups ?? summary.topups ?? summary.items ?? []

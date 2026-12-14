@@ -15408,7 +15408,14 @@
           "walletUsed": "Used quota",
           "walletTopups": "Recent topups",
           "walletEmpty": "No recent topups.",
-          "walletRefresh": "Refresh"
+          "walletRefresh": "Refresh",
+          "modelProbeAction": "Test KT model",
+          "modelProbeLoading": "Testing KT model…",
+          "modelProbeSuccess": "{{model}}: {{content}}",
+          "modelProbeReconnect": "Your KT session expired. Sign in again to test a model.",
+          "modelProbeNoModel": "No allowed KT model is available for this account.",
+          "modelProbeOffline": "The KT model service can’t be reached. Check your connection and try again.",
+          "modelProbeInvalid": "The KT model service returned an invalid response. Try again."
         },
         "automations": {
           "showButtonDescription": "Show the Automations shortcut in the sidebar.",
