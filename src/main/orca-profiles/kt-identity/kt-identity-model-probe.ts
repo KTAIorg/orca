@@ -9,7 +9,13 @@ import {
 } from './kt-identity-human-access'
 import { ensureManagedRelayKey, shouldUseManagedAccessFallback } from './kt-identity-managed-access'
 
-const PREFERRED_MODELS = ['kimi-k2.5', 'gpt-4o-mini', 'gemini-2.5-flash'] as const
+const PREFERRED_MODELS = [
+  'kimi-k2.5',
+  'gpt-4o-mini',
+  'gpt-5.4-mini',
+  'deepseek-chat',
+  'gemini-2.5-flash'
+] as const
 const MAX_CONTENT_LENGTH = 2_000
 
 function record(value: unknown): Record<string, unknown> {
