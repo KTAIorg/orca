@@ -253,7 +253,28 @@ describe('KT Identity device sign-in', () => {
                 recent_topups:
                   walletMode === 'empty'
                     ? []
-                    : [{ trade_no: 'topup-fixture-1', usd: 20, create_time: 1_767_438_600 }]
+                    : [
+                        {
+                          trade_no: 'pending-order',
+                          usd: 11,
+                          status: 'pending',
+                          create_time: 1_767_438_700,
+                          complete_time: 0
+                        },
+                        {
+                          trade_no: 'topup-fixture-1',
+                          usd: 20,
+                          status: 'success',
+                          create_time: 1_767_438_600,
+                          complete_time: 1_767_438_660
+                        },
+                        {
+                          trade_no: 'unknown-order',
+                          usd: 10,
+                          create_time: 1_767_438_500,
+                          complete_time: 0
+                        }
+                      ]
               }
             })
           }
@@ -624,7 +645,7 @@ describe('KT Identity device sign-in', () => {
     expect(revokedDeviceIds).toEqual([])
   })
 
-  it('loads only the signed-in KT wallet and replaces data on refresh', async () => {
+  it('loads only successful KT wallet topups and replaces data on refresh', async () => {
     const exchange = await signInWithKtIdentity(config, options())
     await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange, {
       requireSealedStorage: true
@@ -641,7 +662,7 @@ describe('KT Identity device sign-in', () => {
       wallet: {
         balanceUsd: 25,
         usedUsd: 7.5,
-        recentTopups: [{ tradeNo: 'topup-fixture-1', amountUsd: 20, createdAt: 1_767_438_600_000 }]
+        recentTopups: [{ tradeNo: 'topup-fixture-1', amountUsd: 20, createdAt: 1_767_438_660_000 }]
       }
     })
     expect(walletRequests).toHaveLength(2)

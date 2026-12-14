@@ -70,11 +70,11 @@ function normalizeTopup(value: unknown): KtIdentityTopup {
       ? requiredNumber(item, ['usd', 'amount_usd', 'amountUsd', 'amount'])
       : quota / QUOTA_PER_USD
   const createdAt = timestamp(
-    item.create_time ??
-      item.complete_time ??
-      item.created_at ??
-      item.createdAt ??
-      item.timestamp ??
+    item.complete_time ||
+      item.create_time ||
+      item.created_at ||
+      item.createdAt ||
+      item.timestamp ||
       item.time
   )
   const tradeNo = item.trade_no ?? item.tradeNo ?? item.id
@@ -92,12 +92,15 @@ function normalizeTopup(value: unknown): KtIdentityTopup {
 
 function normalizeTopups(values: unknown[]): KtIdentityTopup[] {
   const occurrences = new Map<string, number>()
-  return values.slice(0, 5).map((value) => {
-    const topup = normalizeTopup(value)
-    const occurrence = (occurrences.get(topup.tradeNo) ?? 0) + 1
-    occurrences.set(topup.tradeNo, occurrence)
-    return occurrence === 1 ? topup : { ...topup, tradeNo: `${topup.tradeNo}#${occurrence}` }
-  })
+  return values
+    .filter((value) => record(value).status === 'success')
+    .slice(0, 5)
+    .map((value) => {
+      const topup = normalizeTopup(value)
+      const occurrence = (occurrences.get(topup.tradeNo) ?? 0) + 1
+      occurrences.set(topup.tradeNo, occurrence)
+      return occurrence === 1 ? topup : { ...topup, tradeNo: `${topup.tradeNo}#${occurrence}` }
+    })
 }
 
 export function normalizeKtIdentityWallet(
