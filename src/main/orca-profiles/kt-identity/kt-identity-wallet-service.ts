@@ -3,15 +3,18 @@ import { OrcaCloudRequestError } from '../cloud-auth/orca-cloud-request-error'
 import { getOrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import { readKtIdentityWallet } from './kt-identity-wallet-client'
 import { runWithFreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
-import { ensureActiveOrcaProfile } from '../profile-index-store'
+import { readActiveOrcaProfile } from './kt-identity-human-access'
 
 export async function getCurrentKtIdentityWallet(
   userDataPath: string
 ): Promise<KtIdentityWalletResult> {
-  const active = ensureActiveOrcaProfile(userDataPath)
   const configState = getOrcaCloudAuthConfig()
   if (!configState.configured || configState.config.provider !== 'kt-identity') {
     return { status: 'unavailable' }
+  }
+  const active = await readActiveOrcaProfile(userDataPath)
+  if (!active) {
+    return { status: 'reconnect-required' }
   }
   try {
     const result = await runWithFreshOrcaCloudSession(

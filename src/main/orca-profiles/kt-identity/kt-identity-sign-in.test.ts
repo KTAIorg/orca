@@ -197,10 +197,11 @@ describe('KT Identity device sign-in', () => {
           req.method === 'GET' &&
           (req.url === '/api/usage/account/' || req.url === '/api/wallet/v1/summary')
         ) {
+          const tokenName = req.headers['x-kito-token-name']
           walletRequests.push({
             path: req.url,
             authorization: req.headers.authorization,
-            tokenName: req.headers['x-kito-token-name'] as string | undefined
+            tokenName: typeof tokenName === 'string' ? tokenName : undefined
           })
           const status = walletMode === 'revoked' ? 401 : walletMode === 'offline' ? 503 : 200
           if (req.url === '/api/usage/account/') {
@@ -216,7 +217,9 @@ describe('KT Identity device sign-in', () => {
               success: true,
               data: {
                 recent_topups:
-                  walletMode === 'empty' ? [] : [{ amount: 20, created_at: 1_767_438_600 }]
+                  walletMode === 'empty'
+                    ? []
+                    : [{ trade_no: 'topup-fixture-1', amount: 20, created_at: 1_767_438_600 }]
               }
             })
           }
@@ -604,7 +607,7 @@ describe('KT Identity device sign-in', () => {
       wallet: {
         balanceUsd: 25,
         usedUsd: 7.5,
-        recentTopups: [{ amountUsd: 20, createdAt: 1_767_438_600_000 }]
+        recentTopups: [{ tradeNo: 'topup-fixture-1', amountUsd: 20, createdAt: 1_767_438_600_000 }]
       }
     })
     expect(walletRequests).toHaveLength(2)

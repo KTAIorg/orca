@@ -7,8 +7,8 @@ const wallet: KtIdentityWallet = {
   balanceUsd: 25,
   usedUsd: 7.5,
   recentTopups: [
-    { amountUsd: 20, createdAt: Date.UTC(2026, 0, 3, 9, 30) },
-    { amountUsd: 5, createdAt: Date.UTC(2026, 0, 1, 16, 45) }
+    { tradeNo: 'fixture-topup-1', amountUsd: 20, createdAt: Date.UTC(2026, 0, 3, 9, 30) },
+    { tradeNo: 'fixture-topup-2', amountUsd: 5, createdAt: Date.UTC(2026, 0, 1, 16, 45) }
   ],
   fetchedAt: Date.UTC(2026, 0, 3, 10, 0)
 }

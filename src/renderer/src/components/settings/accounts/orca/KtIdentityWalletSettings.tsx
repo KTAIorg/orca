@@ -81,9 +81,9 @@ function WalletData({ wallet, locale }: { wallet: KtIdentityWallet; locale: stri
           </p>
         ) : (
           <div className="space-y-2">
-            {wallet.recentTopups.map((topup, index) => (
+            {wallet.recentTopups.map((topup) => (
               <div
-                key={`${topup.createdAt}-${index}`}
+                key={topup.tradeNo}
                 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm"
               >
                 <span className="font-medium tabular-nums">{money.format(topup.amountUsd)}</span>

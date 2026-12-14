@@ -1,4 +1,5 @@
 export type KtIdentityTopup = {
+  tradeNo: string
   amountUsd: number
   createdAt: number
 }
@@ -68,10 +69,28 @@ function normalizeTopup(value: unknown): KtIdentityTopup {
     quota === undefined
       ? requiredNumber(item, ['amount_usd', 'amountUsd', 'amount'])
       : quota / QUOTA_PER_USD
+  const createdAt = timestamp(item.created_at ?? item.createdAt ?? item.timestamp ?? item.time)
+  const tradeNo = item.trade_no ?? item.tradeNo ?? item.id
   return {
+    tradeNo:
+      typeof tradeNo === 'string' && tradeNo.trim()
+        ? tradeNo.trim()
+        : typeof tradeNo === 'number' && Number.isFinite(tradeNo)
+          ? String(tradeNo)
+          : `${createdAt}:${amountUsd}`,
     amountUsd,
-    createdAt: timestamp(item.created_at ?? item.createdAt ?? item.timestamp ?? item.time)
+    createdAt
   }
+}
+
+function normalizeTopups(values: unknown[]): KtIdentityTopup[] {
+  const occurrences = new Map<string, number>()
+  return values.slice(0, 5).map((value) => {
+    const topup = normalizeTopup(value)
+    const occurrence = (occurrences.get(topup.tradeNo) ?? 0) + 1
+    occurrences.set(topup.tradeNo, occurrence)
+    return occurrence === 1 ? topup : { ...topup, tradeNo: `${topup.tradeNo}#${occurrence}` }
+  })
 }
 
 export function normalizeKtIdentityWallet(
@@ -90,7 +109,7 @@ export function normalizeKtIdentityWallet(
   return {
     balanceUsd: balanceQuota / QUOTA_PER_USD,
     usedUsd: usedQuota / QUOTA_PER_USD,
-    recentTopups: (rawTopups ?? []).slice(0, 5).map(normalizeTopup),
+    recentTopups: normalizeTopups(rawTopups ?? []),
     fetchedAt: Date.now()
   }
 }

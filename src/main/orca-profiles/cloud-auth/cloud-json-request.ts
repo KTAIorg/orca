@@ -64,5 +64,6 @@ export async function getJson(
   if (!response.ok) {
     throw new OrcaCloudRequestError(response.status, await readCloudErrorCode(response))
   }
-  return (await response.json()) as unknown
+  const body: unknown = await response.json()
+  return body
 }
