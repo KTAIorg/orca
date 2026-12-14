@@ -14,13 +14,6 @@ import type {
   FindOrcaProfileProjectsByPathResult,
   OrcaProfileAuthStatus,
   OrcaProfileListResult,
-  OrcaProfileOrgInviteRevokeArgs,
-  OrcaProfileOrgMemberChangeRoleArgs,
-  OrcaProfileOrgMemberInviteArgs,
-  OrcaProfileOrgMemberMutationResult,
-  OrcaProfileOrgMemberRemoveArgs,
-  OrcaProfileOrgMembersListArgs,
-  OrcaProfileOrgMembersListResult,
   RefreshCurrentOrcaProfileAuthResult,
   SelectOrcaProfileOrgArgs,
   SelectOrcaProfileOrgResult,
@@ -34,6 +27,7 @@ import type {
   OrcaCloudConsoleOpenArgs,
   OrcaCloudConsoleOpenResult
 } from '../../../shared/orca-cloud-console'
+import type { KtIdentityWalletResult } from '../../../shared/orca-profiles/kt-identity-wallet'
 
 export type OrcaProfileApi = {
   /** True when main detected an OS managed policy at birth, before async authStatus resolves. */
@@ -60,21 +54,9 @@ export type OrcaProfileApi = {
   ) => () => void
   cancelSignIn: () => Promise<void>
   refreshAuth: () => Promise<RefreshCurrentOrcaProfileAuthResult>
+  wallet: () => Promise<KtIdentityWalletResult>
   signOutCurrent: () => Promise<SignOutCurrentOrcaProfileResult>
   selectOrg: (args: SelectOrcaProfileOrgArgs) => Promise<SelectOrcaProfileOrgResult>
-  orgMembersList: (args: OrcaProfileOrgMembersListArgs) => Promise<OrcaProfileOrgMembersListResult>
-  orgMemberInvite: (
-    args: OrcaProfileOrgMemberInviteArgs
-  ) => Promise<OrcaProfileOrgMemberMutationResult>
-  orgInviteRevoke: (
-    args: OrcaProfileOrgInviteRevokeArgs
-  ) => Promise<OrcaProfileOrgMemberMutationResult>
-  orgMemberChangeRole: (
-    args: OrcaProfileOrgMemberChangeRoleArgs
-  ) => Promise<OrcaProfileOrgMemberMutationResult>
-  orgMemberRemove: (
-    args: OrcaProfileOrgMemberRemoveArgs
-  ) => Promise<OrcaProfileOrgMemberMutationResult>
   /** Opens a web console page in the system browser, signed in when auth issues a ticket. */
   openCloudConsole: (args: OrcaCloudConsoleOpenArgs) => Promise<OrcaCloudConsoleOpenResult>
   accountDeletionPreview: () => Promise<AccountDeletionPreviewResult>

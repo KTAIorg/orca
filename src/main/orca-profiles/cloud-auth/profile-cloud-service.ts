@@ -43,6 +43,7 @@ import {
   type CloudSessionCommitGuards
 } from '../cloud-session/profile-cloud-session-commit'
 import * as connectAttempts from './profile-cloud-connect-attempts'
+import { cloudConnectionErrorResult } from './profile-cloud-connection-result'
 
 function invalidateOutstandingCloudConnectAttempts(): number {
   const epoch = connectAttempts.supersedeCloudConnectAttempts()
@@ -89,21 +90,19 @@ export async function connectCurrentOrcaProfile(
     return result
   }
   try {
-    const { exchange, respondToBrowser: browserResponse } =
-      await exchangeCurrentOrcaProfileForSignIn({
-        config: configState.config,
-        userDataPath,
-        active,
-        attempt,
-        signal: browserWait.signal,
-        openBrowser
-      })
-    respondToBrowser = browserResponse
+    const { exchange } = await exchangeCurrentOrcaProfileForSignIn({
+      config: configState.config,
+      userDataPath,
+      active,
+      attempt,
+      signal: browserWait.signal,
+      openBrowser,
+      onBrowserResponse: (respond) => {
+        respondToBrowser = respond
+      }
+    })
     // The browser came back, so its link is spent.
     setOrcaCloudSignInLink(attempt, null)
-    if (connectAttempts.isCloudConnectAttemptSuperseded(attempt)) {
-      return finish({ status: 'cancelled', auth: getCurrentOrcaProfileAuthStatus(userDataPath) })
-    }
     const outcome = await commitExchangedCloudSession({
       config: configState.config,
       profileId: active.profile.id,
@@ -116,10 +115,11 @@ export async function connectCurrentOrcaProfile(
       return finish({ status: 'cancelled', auth: getCurrentOrcaProfileAuthStatus(userDataPath) })
     }
     if (outcome.status === 'refused') {
+      // The refusal's English, and its code when it has one.
       return finish({
+        ...outcome,
         status: 'failed',
-        auth: getCurrentOrcaProfileAuthStatus(userDataPath),
-        error: outcome.error
+        auth: getCurrentOrcaProfileAuthStatus(userDataPath)
       })
     }
     return finish({
@@ -129,25 +129,12 @@ export async function connectCurrentOrcaProfile(
       profiles: outcome.list.profiles
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (
-      message === 'orca_cloud_auth_timeout' &&
-      connectAttempts.isNewestCloudConnectAttempt(attempt)
-    ) {
-      return finish({ status: 'timed-out', auth: getCurrentOrcaProfileAuthStatus(userDataPath) })
-    }
-    if (
-      message === 'orca_cloud_auth_timeout' ||
-      message === 'orca_cloud_auth_denied' ||
-      message === 'orca_cloud_auth_cancelled'
-    ) {
-      return finish({ status: 'cancelled', auth: getCurrentOrcaProfileAuthStatus(userDataPath) })
-    }
-    return finish({
-      status: 'failed',
-      auth: getCurrentOrcaProfileAuthStatus(userDataPath),
-      error: message
-    })
+    return finish(
+      cloudConnectionErrorResult(error, getCurrentOrcaProfileAuthStatus(userDataPath), {
+        cancelled: browserWait.signal.aborted,
+        newest: connectAttempts.isNewestCloudConnectAttempt(attempt)
+      })
+    )
   } finally {
     endOrcaCloudSignInProgress(attempt)
   }
@@ -236,7 +223,7 @@ export async function createCloudLinkedOrcaProfile(
     const created = operation.value
     const list = createCloudLinkedOrcaProfileRecord(
       created.cloud,
-      { name: args.name },
+      { name: args.name, capabilities: created.capabilities },
       userDataPath
     )
     signInCloudSession(list.profile.id, userDataPath, created)

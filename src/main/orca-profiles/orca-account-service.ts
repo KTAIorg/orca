@@ -1,3 +1,4 @@
+import { agentCliPolicy } from '../../shared/updater/agent-cli-update-mode'
 import type {
   AccountDeletionPreviewResult,
   AccountDeletionStartResult
@@ -11,6 +12,7 @@ import type {
   SelectOrcaProfileOrgResult,
   SignOutCurrentOrcaProfileResult
 } from '../../shared/orca-profiles/orca-profiles'
+import type { KtIdentityWalletResult } from '../../shared/orca-profiles/kt-identity-wallet'
 import { getProfileUserDataPath } from './profile-storage-paths'
 import {
   connectCurrentOrcaProfile,
@@ -37,6 +39,7 @@ import type {
   CloudAccountTransition,
   CloudSessionCommitGuards
 } from './cloud-session/profile-cloud-session-commit'
+import { getCurrentKtIdentityWallet } from './kt-identity/kt-identity-wallet-service'
 
 /** Side effects every account change must run, whichever caller (window or runtime RPC) made it. */
 export type OrcaAccountLifecycleHooks = {
@@ -162,6 +165,10 @@ export class OrcaAccountService {
     return openOrcaCloudConsole(this.userDataPath(), section, this.openBrowser)
   }
 
+  wallet(): Promise<KtIdentityWalletResult> {
+    return getCurrentKtIdentityWallet(this.userDataPath())
+  }
+
   accountDeletionPreview(): Promise<AccountDeletionPreviewResult> {
     return previewCurrentOrcaAccountDeletion(this.userDataPath())
   }
@@ -214,6 +221,7 @@ export class OrcaAccountService {
 
 function authPolicyChanged(previous: OrcaProfileAuthStatus, next: OrcaProfileAuthStatus): boolean {
   return (
+    agentCliPolicy(previous) !== agentCliPolicy(next) ||
     previous.cloud?.activeOrgId !== next.cloud?.activeOrgId ||
     previous.state !== next.state ||
     previous.managedGate?.blocked !== next.managedGate?.blocked ||

@@ -41,6 +41,11 @@ export type OwnedOpenCodeTextTask = {
   /** Force-stops a child that did not exit after its stdin closed. */
   stop: (child: SpawnedSourceControlAgentProcess) => Promise<void>
   probeVersion?: (probe: OpenCodeCliVersionProbe) => Promise<OpenCodeCliCapabilities>
+  buildKtIdentityEnvironment?: (input: {
+    env: NodeJS.ProcessEnv
+    model: { providerID: string; modelID: string }
+    signal: AbortSignal
+  }) => Promise<NodeJS.ProcessEnv>
   /** False before semantic input means the request is stale; nothing is prompted. */
   shouldExecute?: () => boolean
 }
@@ -219,6 +224,29 @@ export async function runOwnedOpenCodeTextTask(input: OwnedOpenCodeTextTask): Pr
       signal
     })
     const selection = splitModel({ model, variant }, v2)
+    let environment = input.env
+    if (selection.model?.providerID === 'orca-kt') {
+      if (
+        !v2 ||
+        !input.operation ||
+        input.operation === 'conversation-name' ||
+        run.external ||
+        run.sessionId ||
+        run.continue ||
+        run.fork ||
+        run.share
+      ) {
+        throw new Error('KT Identity requires a local fresh one-shot OpenCode 2 text task')
+      }
+      if (!input.buildKtIdentityEnvironment) {
+        throw new Error('KT Identity OpenCode models are unavailable on WSL')
+      }
+      environment = await input.buildKtIdentityEnvironment({
+        env: input.env,
+        model: selection.model,
+        signal
+      })
+    }
     if (run.external) {
       refuseStale()
       began = true
@@ -255,7 +283,7 @@ export async function runOwnedOpenCodeTextTask(input: OwnedOpenCodeTextTask): Pr
         '--port',
         '0'
       ],
-      { ...input.env, ...privateEnv },
+      { ...environment, ...privateEnv },
       directory,
       { privateEnv }
     )

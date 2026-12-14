@@ -1,21 +1,30 @@
 import { cleanCloudServiceOrigin } from '../../../shared/network/cloud-service-url'
 import type { OrcaCloudCapabilities } from '../../../shared/orca-profiles/orca-profiles'
-import {
-  ORCA_CLOUD_TEAM_SETTINGS,
-  orcaCloudTeamPolicySchema
-} from '../../../shared/orca-profiles/orca-cloud-team-policy'
+import { ORCA_CLOUD_TEAM_SETTINGS } from '../../../shared/orca-profiles/orca-cloud-team-policy'
+import { orcaCloudTeamPolicySchema } from '../../../shared/orca-profiles/orca-cloud-team-policy-schema'
 
-export function normalizeCapabilities(value: unknown): OrcaCloudCapabilities {
-  if (!value || typeof value !== 'object') {
-    return { flags: {}, refreshedAt: Date.now() }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+export function normalizeCapabilities(
+  value: unknown,
+  previous?: OrcaCloudCapabilities
+): OrcaCloudCapabilities {
+  if (previous && value === undefined) {
+    return previous
   }
-  const record = value as Record<string, unknown>
+  const record = isRecord(value) ? value : {}
   const rawFlags = record.flags
   const flags: Record<string, boolean> = {}
-  if (rawFlags && typeof rawFlags === 'object' && !Array.isArray(rawFlags)) {
+  let validFlags = false
+  if (isRecord(rawFlags)) {
+    validFlags = true
     for (const [key, flag] of Object.entries(rawFlags)) {
       if (typeof flag === 'boolean') {
         flags[key] = flag
+      } else if (key === ORCA_CLOUD_TEAM_SETTINGS) {
+        validFlags = false
       }
     }
   }
@@ -27,12 +36,18 @@ export function normalizeCapabilities(value: unknown): OrcaCloudCapabilities {
     flags[ORCA_CLOUD_TEAM_SETTINGS] === true
       ? orcaCloudTeamPolicySchema.safeParse(record.teamPolicy)
       : undefined
+  const receivedAt = Date.now()
+  const timestamp = record.refreshedAt
+  const trusted = typeof timestamp === 'number' && Number.isFinite(timestamp) && timestamp > 0
   return {
     flags,
-    refreshedAt:
-      typeof record.refreshedAt === 'number' && Number.isFinite(record.refreshedAt)
-        ? record.refreshedAt
-        : Date.now(),
+    receivedAt:
+      trusted && previous?.refreshedAtSource === 'server' && previous.refreshedAt === timestamp
+        ? previous.receivedAt
+        : receivedAt,
+    refreshedAt: trusted ? timestamp : receivedAt,
+    refreshedAtSource:
+      trusted && validFlags && teamPolicy?.success !== false ? 'server' : 'fallback',
     ...(consoleOrigin ? { consoleOrigin } : {}),
     ...(teamPolicy?.success ? { teamPolicy: teamPolicy.data } : {})
   }

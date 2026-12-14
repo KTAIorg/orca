@@ -8,13 +8,16 @@ import {
   _resetSecretStoreForTests,
   setSecretStore
 } from '../../../shared/secure-storage/secret-store'
+import { installFakeAppEnvironment } from '../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import { signInCurrentOrcaProfileWithCode } from '../cloud-auth/profile-cloud-code-sign-in'
+import { signOutCurrentOrcaProfile } from '../cloud-auth/profile-cloud-service'
 import { readCloudSession } from '../cloud-session/profile-cloud-session-owner'
 import { saveOrcaCloudSession } from '../cloud-session/profile-cloud-session-store'
 import { readFreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
 import { ensureActiveOrcaProfile } from '../profile-index-store'
 import { OrcaAccountService } from '../orca-account-service'
+import { runServerSignIn } from '../orca-server-sign-in-run'
 import { OrcaServerSignIn } from '../orca-server-sign-in'
 import { resolveKtIdentityCloudAuthConfig } from './kt-identity-config'
 import {
@@ -23,6 +26,7 @@ import {
   type KtIdentitySignInOptions
 } from './kt-identity-sign-in'
 import {
+  refreshKtIdentityCapabilities,
   refreshKtIdentitySession,
   revokeKtIdentitySession,
   selectKtIdentityOrganization
@@ -52,6 +56,14 @@ describe('KT Identity device sign-in', () => {
   let revokedDeviceIds: string[]
   let revocationAccessTokens: (string | undefined)[]
   let rejectInitialRevocation: boolean
+  let availableWorkspaceIds: string[]
+  let capabilityStatus: number
+  let approvalIntervalSeconds: number
+  let onApprovalPoll: (() => void) | undefined
+  let onCapabilitiesRequest: (() => void) | undefined
+  let orcaLogoutBodies: unknown[]
+  let walletMode: 'ok' | 'empty' | 'invalid' | 'revoked' | 'offline'
+  let walletRequests: { path: string; authorization?: string; tokenName?: string }[]
 
   beforeEach(async () => {
     approvalStatus = 'approved'
@@ -64,6 +76,14 @@ describe('KT Identity device sign-in', () => {
     revokedDeviceIds = []
     revocationAccessTokens = []
     rejectInitialRevocation = false
+    availableWorkspaceIds = ['ws-prod', 'ws-dev']
+    capabilityStatus = 200
+    approvalIntervalSeconds = 0.001
+    onApprovalPoll = undefined
+    onCapabilitiesRequest = undefined
+    orcaLogoutBodies = []
+    walletMode = 'ok'
+    walletRequests = []
     vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-kt-identity-'))
     setSecretStore({
@@ -97,7 +117,7 @@ describe('KT Identity device sign-in', () => {
             login_deeplink: verificationUrl,
             status: 'pending',
             expires_at: new Date(Date.now() + 60_000).toISOString(),
-            interval: 0.001
+            interval: approvalIntervalSeconds
           })
           return
         }
@@ -105,6 +125,7 @@ describe('KT Identity device sign-in', () => {
           req.method === 'GET' &&
           /^\/identity\/v1\/device\/sessions\/login-\d+$/.test(req.url ?? '')
         ) {
+          onApprovalPoll?.()
           write(200, {
             user_code: '123456',
             status: approvalStatus,
@@ -161,14 +182,49 @@ describe('KT Identity device sign-in', () => {
                 status: 'active',
                 membershipStatus: 'active'
               }
-            ]
+            ].filter((organization) => availableWorkspaceIds.includes(organization.workspaceId))
           })
           return
         }
         if (req.method === 'GET' && req.url === '/v1/desktop/auth/capabilities') {
-          write(200, {
+          onCapabilitiesRequest?.()
+          write(capabilityStatus, {
             capabilities: { flags: { 'share.create': true, 'relay.use': true }, refreshedAt: 1 }
           })
+          return
+        }
+        if (
+          req.method === 'GET' &&
+          (req.url === '/api/usage/account/' || req.url === '/api/wallet/v1/summary')
+        ) {
+          walletRequests.push({
+            path: req.url,
+            authorization: req.headers.authorization,
+            tokenName: req.headers['x-kito-token-name'] as string | undefined
+          })
+          const status = walletMode === 'revoked' ? 401 : walletMode === 'offline' ? 503 : 200
+          if (req.url === '/api/usage/account/') {
+            write(status, {
+              success: true,
+              data: {
+                quota: walletMode === 'invalid' ? 'invalid' : 12_500_000,
+                used_quota: 3_750_000
+              }
+            })
+          } else {
+            write(status, {
+              success: true,
+              data: {
+                recent_topups:
+                  walletMode === 'empty' ? [] : [{ amount: 20, created_at: 1_767_438_600 }]
+              }
+            })
+          }
+          return
+        }
+        if (req.method === 'POST' && req.url === '/v1/desktop/auth/logout') {
+          orcaLogoutBodies.push(body)
+          write(200, {})
           return
         }
         const revoke = /^\/identity\/v1\/device\/device-sessions\/(device-\d+)$/.exec(req.url ?? '')
@@ -198,6 +254,7 @@ describe('KT Identity device sign-in', () => {
     const resolved = resolveKtIdentityCloudAuthConfig(
       {
         KT_IDENTITY_BASE_URL: origin,
+        KT_NEWAPI_BASE_URL: origin,
         ORCA_CLOUD_CAPABILITIES_URL: `${origin}/v1/desktop/auth/capabilities`
       },
       false
@@ -208,12 +265,14 @@ describe('KT Identity device sign-in', () => {
     config = resolved.config
     vi.stubEnv('ORCA_ACCOUNT_BACKEND', 'kt-identity')
     vi.stubEnv('KT_IDENTITY_BASE_URL', origin)
+    vi.stubEnv('KT_NEWAPI_BASE_URL', origin)
     vi.stubEnv('ORCA_CLOUD_CAPABILITIES_URL', `${origin}/v1/desktop/auth/capabilities`)
   })
 
   afterEach(async () => {
     rmSync(userDataPath, { recursive: true, force: true })
     _resetSecretStoreForTests()
+    installFakeAppEnvironment()
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
     server.closeAllConnections()
@@ -374,6 +433,234 @@ describe('KT Identity device sign-in', () => {
     ).rejects.toThrow('invalid_kt_identity_verification_url')
     expect(prompted).toBe(false)
     expect(exchangeCount).toBe(0)
+  })
+
+  it('propagates cancellation instead of converting it to a capability fallback', async () => {
+    const controller = new AbortController()
+    capabilityStatus = 503
+    onCapabilitiesRequest = () => controller.abort()
+
+    await expect(
+      signInWithKtIdentity(config, options({ signal: controller.signal }))
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(revokedDeviceIds).toEqual(['device-1'])
+  })
+
+  it('continues sign-in without a fresh confirmation when capabilities return 404', async () => {
+    capabilityStatus = 404
+
+    const session = await signInWithKtIdentity(config, options())
+
+    expect(session.capabilities).toMatchObject({ refreshedAt: 0, refreshedAtSource: 'fallback' })
+  })
+
+  it.each([404, 429, 500])(
+    'preserves the last capability confirmation after a %i response',
+    async (status) => {
+      const session = await signInWithKtIdentity(config, options())
+      const previous = {
+        ...session.capabilities,
+        refreshedAt: 123,
+        receivedAt: 456,
+        refreshedAtSource: 'server' as const
+      }
+      capabilityStatus = status
+
+      const refreshed = await refreshKtIdentityCapabilities(config, {
+        ...session,
+        capabilities: previous,
+        identity: {
+          userId: session.cloud.userId,
+          cloudProfileId: session.cloud.cloudProfileId
+        }
+      })
+
+      expect(refreshed.capabilities).toBe(previous)
+    }
+  )
+
+  it.each([401, 403])('fails authentication when capabilities return %i', async (status) => {
+    capabilityStatus = status
+
+    await expect(signInWithKtIdentity(config, options())).rejects.toMatchObject({
+      statusCode: status
+    })
+    expect(revokedDeviceIds).toEqual(['device-1'])
+  })
+
+  it('falls back from an obsolete saved workspace without weakening explicit selection', async () => {
+    const session = await signInWithKtIdentity(config, options({ preferredOrgId: 'ws-prod' }))
+    availableWorkspaceIds = ['ws-dev']
+
+    const refreshed = await refreshKtIdentitySession(config, {
+      ...session,
+      activeOrgId: 'ws-prod',
+      identity: {
+        userId: session.cloud.userId,
+        cloudProfileId: session.cloud.cloudProfileId
+      }
+    })
+
+    expect(refreshed.cloud).toMatchObject({ activeOrgId: 'ws-dev' })
+    await expect(
+      signInWithKtIdentity(config, options({ preferredOrgId: 'ws-missing' }))
+    ).rejects.toThrow('not a member')
+  })
+
+  it('cancels immediately when a poll fails after abort', async () => {
+    approvalStatus = 'pending'
+    approvalIntervalSeconds = 60
+    const controller = new AbortController()
+    onApprovalPoll = () => controller.abort()
+
+    await expect(
+      signInWithKtIdentity(config, options({ signal: controller.signal }))
+    ).rejects.toThrow('KT Identity sign-in was cancelled.')
+    expect(exchangeCount).toBe(0)
+  })
+
+  it('rejects loopback verification links in packaged builds', async () => {
+    installFakeAppEnvironment({ isPackaged: () => true })
+    verificationUrl = 'http://127.0.0.1/approve'
+
+    await expect(signInWithKtIdentity(config, options())).rejects.toThrow(
+      'invalid_kt_identity_verification_url'
+    )
+    expect(exchangeCount).toBe(0)
+  })
+
+  it('revokes a completed server exchange when cancellation reaches the guarded commit', async () => {
+    expectedClientType = 'orca_server'
+    expectedClientId = 'orca-server'
+    const controller = new AbortController()
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+
+    await expect(
+      runServerSignIn(
+        {
+          account,
+          env: {
+            ORCA_ACCOUNT_BACKEND: 'kt-identity',
+            KT_IDENTITY_BASE_URL: config.apiBaseUrl,
+            ORCA_CLOUD_CAPABILITIES_URL: config.capabilitiesEndpoint,
+            ORCA_CLOUD_SERVER_CLIENT_ID: 'orca-server'
+          },
+          signInKt: async (ktConfig, signInOptions) => {
+            const exchange = await signInWithKtIdentity(ktConfig, signInOptions)
+            controller.abort()
+            return exchange
+          }
+        },
+        'sign-in',
+        {
+          signal: controller.signal,
+          stopped: () => (controller.signal.aborted ? 'cancelled' : null),
+          onPrompt: () => undefined,
+          nextCode: () => Promise.reject(new Error('KT does not use a pasted code'))
+        },
+        () => {
+          throw new Error('a cancelled sign-in must not publish')
+        }
+      )
+    ).rejects.toThrow('The sign-in was stopped')
+    await vi.waitFor(() => expect(revokedDeviceIds).toEqual(['device-1']))
+    expect(readCloudSession(account.getAuthStatus().activeProfileId, userDataPath)).toMatchObject({
+      status: 'missing'
+    })
+  })
+
+  it('never posts a saved KT refresh token to Orca Cloud after a backend switch', async () => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange, {
+      requireSealedStorage: true
+    })
+    vi.stubEnv('ORCA_ACCOUNT_BACKEND', 'orca-cloud')
+    vi.stubEnv('ORCA_CLOUD_API_URL', config.apiBaseUrl)
+    vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'orca-desktop')
+
+    await signOutCurrentOrcaProfile(userDataPath)
+
+    expect(orcaLogoutBodies).toEqual([])
+    expect(revokedDeviceIds).toEqual([])
+  })
+
+  it('loads only the signed-in KT wallet and replaces data on refresh', async () => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange, {
+      requireSealedStorage: true
+    })
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+
+    const result = await account.wallet()
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      wallet: {
+        balanceUsd: 25,
+        usedUsd: 7.5,
+        recentTopups: [{ amountUsd: 20, createdAt: 1_767_438_600_000 }]
+      }
+    })
+    expect(walletRequests).toHaveLength(2)
+    for (const request of walletRequests) {
+      expect(request).toMatchObject({ authorization: 'Bearer access-1', tokenName: 'orca' })
+    }
+    expect(JSON.stringify(result)).not.toContain('access-1')
+    expect(JSON.stringify(result)).not.toContain('refresh-one')
+
+    walletMode = 'empty'
+    await expect(account.wallet()).resolves.toMatchObject({
+      status: 'ok',
+      wallet: { recentTopups: [] }
+    })
+  })
+
+  it('reports invalid wallet data instead of showing stale values', async () => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange)
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+    walletMode = 'invalid'
+
+    await expect(account.wallet()).resolves.toEqual({ status: 'invalid' })
+  })
+
+  it.each([
+    ['revoked', 'reconnect-required'],
+    ['offline', 'offline']
+  ] as const)('reports a %s wallet response without stale data', async (mode, status) => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange)
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+    walletMode = mode
+
+    await expect(account.wallet()).resolves.toEqual({ status })
+  })
+
+  it('does not query NewAPI for an official Orca account backend', async () => {
+    const exchange = await signInWithKtIdentity(config, options())
+    await signInCurrentOrcaProfileWithCode(userDataPath, config, exchange)
+    const account = new OrcaAccountService({
+      openBrowser: async () => undefined,
+      userDataPath: () => userDataPath
+    })
+    vi.stubEnv('ORCA_ACCOUNT_BACKEND', 'orca-cloud')
+    vi.stubEnv('ORCA_CLOUD_API_URL', config.apiBaseUrl)
+    vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'orca-desktop')
+
+    await expect(account.wallet()).resolves.toEqual({ status: 'unavailable' })
+    expect(walletRequests).toEqual([])
   })
 
   it('refreshes an expired access token before revoking the bound device', async () => {

@@ -13,6 +13,7 @@ This backend uses the KT device-session contract, not an Orca Cloud authorizatio
 | Variable                         | Default / purpose                                                                                                                             |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `KT_IDENTITY_BASE_URL`           | `https://login.ktyun.cc`; loopback HTTP is allowed only for local development.                                                                |
+| `KT_NEWAPI_BASE_URL`             | `https://ktapi.cc`; supplies the signed-in account's read-only AI wallet display. Loopback HTTP is allowed only for local development.        |
 | `ORCA_CLOUD_CLIENT_ID`           | `orca-desktop`.                                                                                                                               |
 | `ORCA_CLOUD_SERVER_CLIENT_ID`    | `orca-server` for user-authorized remote hosts.                                                                                               |
 | `ORCA_CLOUD_CAPABILITIES_URL`    | Defaults to the KT Orca cloud capabilities endpoint. If it is unavailable, sign-in still works but share and Relay capabilities are disabled. |

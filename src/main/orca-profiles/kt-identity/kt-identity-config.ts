@@ -5,6 +5,7 @@ import {
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 
 const PRODUCTION_IDENTITY_ORIGIN = 'https://login.ktyun.cc'
+const PRODUCTION_NEWAPI_ORIGIN = 'https://ktapi.cc'
 
 export function resolveKtIdentityCloudAuthConfig(
   env: NodeJS.ProcessEnv,
@@ -28,7 +29,8 @@ export function resolveKtIdentityCloudAuthConfig(
     (env.ORCA_CLOUD_RELAY_TOKEN_URL?.trim() && !optionalUrl(env.ORCA_CLOUD_RELAY_TOKEN_URL)) ||
     (env.ORCA_CLOUD_CONNECTOR_TOKEN_URL?.trim() &&
       !optionalUrl(env.ORCA_CLOUD_CONNECTOR_TOKEN_URL)) ||
-    (env.ORCA_RELAY_URL?.trim() && !optionalOrigin(env.ORCA_RELAY_URL))
+    (env.ORCA_RELAY_URL?.trim() && !optionalOrigin(env.ORCA_RELAY_URL)) ||
+    (env.KT_NEWAPI_BASE_URL?.trim() && !optionalOrigin(env.KT_NEWAPI_BASE_URL))
   ) {
     return {
       configured: false,
@@ -40,6 +42,7 @@ export function resolveKtIdentityCloudAuthConfig(
     config: {
       provider: 'kt-identity',
       apiBaseUrl,
+      newApiBaseUrl: optionalOrigin(env.KT_NEWAPI_BASE_URL) ?? PRODUCTION_NEWAPI_ORIGIN,
       authorizeEndpoint: apiBaseUrl,
       sessionEndpoint: endpoint('/identity/v1/device/sessions'),
       refreshEndpoint: endpoint('/identity/v1/device/token/refresh'),

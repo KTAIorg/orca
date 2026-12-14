@@ -20,6 +20,7 @@ export async function exchangeCurrentOrcaProfileForSignIn(input: {
   attempt: ReturnType<typeof connectAttempts.beginCloudConnectAttempt>
   signal: AbortSignal
   openBrowser: (url: string) => Promise<void>
+  onBrowserResponse: (respond: OrcaCloudBrowserReturn['respond']) => void
 }): Promise<OrcaProfileAuthExchange> {
   if (input.config.provider === 'kt-identity') {
     const exchange = await exchangeKtIdentityForProfile({
@@ -35,6 +36,7 @@ export async function exchangeCurrentOrcaProfileForSignIn(input: {
     signal: input.signal,
     onAuthorizeUrl: (link) => setOrcaCloudSignInLink(input.attempt, link)
   })
+  input.onBrowserResponse(code.respond)
   const exchange = await exchangeOrcaCloudAuthCode(input.config, {
     ...code,
     localProfileId: input.active.profile.id,

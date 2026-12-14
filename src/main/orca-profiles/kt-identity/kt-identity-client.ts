@@ -1,4 +1,7 @@
-import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
+import {
+  isPackagedOrcaBuild,
+  type OrcaCloudAuthConfig
+} from '../cloud-auth/profile-cloud-auth-config'
 import { OrcaCloudRequestError } from '../cloud-auth/orca-cloud-request-error'
 import { mainSessionFetch } from '../../network/main-session-fetch'
 import { cleanCloudServiceUrl } from '../../../shared/network/cloud-service-url'
@@ -98,7 +101,7 @@ function parseChallenge(value: unknown): KtIdentityChallenge {
   const body = record(value)
   const verificationUrl = cleanCloudServiceUrl(
     requiredString(body.login_deeplink || body.login_url, 'verification_url'),
-    true
+    !isPackagedOrcaBuild()
   )
   if (!verificationUrl) {
     throw new Error('invalid_kt_identity_verification_url')

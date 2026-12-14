@@ -1,0 +1,31 @@
+import { defineFixture } from '../../../../component-fixtures/component-fixture'
+import type { KtIdentityWallet } from '../../../../../../shared/orca-profiles/kt-identity-wallet'
+import { KtIdentityWalletView, type KtIdentityWalletViewState } from './KtIdentityWalletSettings'
+
+const noop = (): void => {}
+const wallet: KtIdentityWallet = {
+  balanceUsd: 25,
+  usedUsd: 7.5,
+  recentTopups: [
+    { amountUsd: 20, createdAt: Date.UTC(2026, 0, 3, 9, 30) },
+    { amountUsd: 5, createdAt: Date.UTC(2026, 0, 1, 16, 45) }
+  ],
+  fetchedAt: Date.UTC(2026, 0, 3, 10, 0)
+}
+
+function fixture(view: KtIdentityWalletViewState) {
+  return () => <KtIdentityWalletView view={view} onRefresh={noop} />
+}
+
+export const loaded = defineFixture({ width: 640, render: fixture({ status: 'ok', wallet }) })
+export const empty = defineFixture({
+  width: 640,
+  render: fixture({ status: 'ok', wallet: { ...wallet, recentTopups: [] } })
+})
+export const loading = defineFixture({ width: 640, render: fixture({ status: 'loading' }) })
+export const offline = defineFixture({ width: 640, render: fixture({ status: 'offline' }) })
+export const revoked = defineFixture({
+  width: 640,
+  render: fixture({ status: 'reconnect-required' })
+})
+export const invalid = defineFixture({ width: 640, render: fixture({ status: 'invalid' }) })

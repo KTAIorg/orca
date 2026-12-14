@@ -61,15 +61,65 @@ export type OrcaAccountApprovalPrompt = {
 
 // A paired computer sends this link and the phone opens it, so allow only the configured Orca
 // or KT sign-in site and KT's Telegram confirmation deep link.
-// React Native parses URL parts with regexes, so these are fixed HTTPS prefixes, not arbitrary origins.
 const ORCA_CLOUD_SIGN_IN_PAGE_PREFIXES: readonly string[] = [
   'https://login.onorca.dev/',
-  'https://login.ktyun.cc/',
-  'https://t.me/'
+  'https://login.ktyun.cc/'
 ]
+export const KT_IDENTITY_CONFIRMATION_BOT_USERNAME = 'kt_official_service_bot'
 
-/** Whether `url` is an https page of Orca Cloud's own sign-in site. */
-export function isOrcaCloudSignInPage(url: string): boolean {
+function isKtIdentityConfirmationLink(
+  url: string,
+  botUsername = KT_IDENTITY_CONFIRMATION_BOT_USERNAME
+): boolean {
+  if (!/^[A-Za-z0-9_]+$/.test(botUsername)) {
+    return false
+  }
+  try {
+    const target = new URL(url)
+    const parameters = [...target.searchParams]
+    return (
+      target.origin === 'https://t.me' &&
+      !target.username &&
+      !target.password &&
+      target.pathname === `/${botUsername}` &&
+      !target.hash &&
+      parameters.length === 1 &&
+      parameters[0][0] === 'start' &&
+      parameters[0][1].trim().length > 0
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Whether `url` has the same http(s) origin as `expectedUrl` (an origin or endpoint URL) with no userinfo. */
+export function isOnOrcaCloudOrigin(url: string, expectedUrl: string): boolean {
+  try {
+    const actual = new URL(url)
+    const expected = new URL(expectedUrl)
+    return (
+      (actual.protocol === 'https:' || actual.protocol === 'http:') &&
+      actual.origin === expected.origin &&
+      !actual.username &&
+      !actual.password
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Whether `url` is an approved sign-in page or the configured KT confirmation bot. */
+export function isOrcaCloudSignInPage(
+  url: string,
+  configuredOrigin?: string | null,
+  ktConfirmationBot = KT_IDENTITY_CONFIRMATION_BOT_USERNAME
+): boolean {
+  if (isKtIdentityConfirmationLink(url, ktConfirmationBot)) {
+    return true
+  }
+  if (configuredOrigin) {
+    return isOnOrcaCloudOrigin(url, configuredOrigin)
+  }
   return ORCA_CLOUD_SIGN_IN_PAGE_PREFIXES.some((prefix) => url.startsWith(prefix))
 }
 
@@ -88,6 +138,9 @@ export type OrcaAccountSignInStatus = {
   phase: HostAccountSignInPhase
   prompt?: OrcaAccountSignInPrompt
   error?: string
+  /** A HOST_COPY code for `error`; a client that knows it shows its own words, else `error`. */
+  errorCode?: string
+  errorParams?: Record<string, string>
   account?: OrcaAccountServerStatus
 }
 
@@ -101,7 +154,8 @@ export function isSameOrcaCloudOrigin(
   try {
     const client = new URL(clientAuthorizeEndpoint).origin
     return (
-      request.authorizeOrigin === client && new URL(request.authorizeEndpoint).origin === client
+      request.authorizeOrigin === client &&
+      isOnOrcaCloudOrigin(request.authorizeEndpoint, clientAuthorizeEndpoint)
     )
   } catch {
     return false

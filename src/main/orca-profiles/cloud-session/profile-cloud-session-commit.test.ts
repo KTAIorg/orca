@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { setSecretStore, type SecretSealing } from '../../../shared/secure-stora
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import type { OrcaCloudSessionExchangeResponse } from './profile-cloud-session-exchange'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
+import { refreshOrcaCloudCapabilities } from '../cloud-auth/profile-cloud-client'
 import type * as ProfileCloudClient from '../cloud-auth/profile-cloud-client'
 import type * as ArtifactCloudCleanup from '../cloud-auth/profile-artifact-cloud-cleanup'
 
@@ -49,9 +50,22 @@ import {
   supersedeCloudConnectAttempts
 } from '../cloud-auth/profile-cloud-connect-attempts'
 import { linkOrcaProfileToCloud } from '../cloud-auth/profile-cloud-index'
-import { readCloudSession, signInCloudSession } from './profile-cloud-session-owner'
+import { agentCliPolicy } from '../../../shared/updater/agent-cli-update-mode'
+import { decodeStoredOrcaCloudSession } from './profile-cloud-session-codec'
+import {
+  readCloudSession,
+  signInCloudSession,
+  takeCloudSessionTicket,
+  beginCloudSessionRelink,
+  commitCloudSessionCapabilities,
+  commitCloudSessionRelink,
+  commitCloudSessionRotation,
+  signOutRevokedCloudSession,
+  sessionFromExchange
+} from './profile-cloud-session-owner'
 import { readFreshOrcaCloudSession } from './profile-cloud-session-refresh'
 import { saveOrcaCloudSession } from './profile-cloud-session-store'
+import { getOrcaProfileIndexPath } from '../profile-storage-paths'
 import { ensureActiveOrcaProfile } from '../profile-index-store'
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: revoke is mocked; nothing reads an endpoint.
@@ -129,7 +143,183 @@ describe('commitExchangedCloudSession', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     rmSync(userDataPath, { recursive: true, force: true })
+  })
+
+  it.each([true, false])(
+    'retains a failed lock write on revocation (disk restored: %s)',
+    (restored) => {
+      const apply = (agentCliUpdateMode: 'member' | 'off') =>
+        commitCloudSessionCapabilities(
+          profileId,
+          userDataPath,
+          takeCloudSessionTicket(profileId, userDataPath),
+          {
+            capabilities: {
+              flags: { team_settings: true },
+              refreshedAt: 1,
+              receivedAt: 10000,
+              refreshedAtSource: 'server',
+              teamPolicy: { orgIds: ['o'], agentCliUpdateMode }
+            }
+          }
+        )
+      apply('member')
+      const tmp = `${getOrcaProfileIndexPath(userDataPath)}.tmp`
+      mkdirSync(tmp)
+      expect(() => apply('off')).toThrow()
+      if (restored) {
+        rmSync(tmp, { recursive: true })
+      }
+      signOutRevokedCloudSession(
+        profileId,
+        userDataPath,
+        sessionFromExchange(exchangeFor('user-a', 'a-token'))
+      )
+      expect(storedRefreshToken()).toBeNull()
+      expect(ensureActiveOrcaProfile(userDataPath).profile.cloud?.lastAgentCliLock?.mode).toBe(
+        'off'
+      )
+    }
+  )
+
+  it.each(['not_governed', 'member', 'auto', 'off'] as const)(
+    'remembers %s across revoked session cleanup and index reload',
+    (mode) => {
+      const capabilities = {
+        flags: { team_settings: mode !== 'not_governed' },
+        refreshedAt: 1,
+        receivedAt: 10000,
+        refreshedAtSource: 'server' as const,
+        teamPolicy:
+          mode === 'not_governed' ? undefined : { orgIds: ['o'], agentCliUpdateMode: mode }
+      }
+      commitCloudSessionCapabilities(
+        profileId,
+        userDataPath,
+        takeCloudSessionTicket(profileId, userDataPath),
+        { capabilities }
+      )
+      signOutRevokedCloudSession(
+        profileId,
+        userDataPath,
+        sessionFromExchange(exchangeFor('user-a', 'a-token'))
+      )
+      const cloud = ensureActiveOrcaProfile(userDataPath).profile.cloud
+      expect(cloud?.lastAgentCliLock?.mode).toBe(mode)
+      expect(agentCliPolicy({ state: 'reconnect-required', cloud })).toBe(
+        mode === 'member' || mode === 'not_governed' ? 'member' : 'pending'
+      )
+    }
+  )
+
+  it.each([
+    {},
+    { capabilities: { flags: { team_settings: 'invalid' }, refreshedAt: 2 } },
+    { capabilities: { flags: { team_settings: true }, refreshedAt: 2, teamPolicy: { orgIds: [] } } }
+  ])('retains Off across an unavailable policy reply, rotation and expiry (%j)', async (body) => {
+    const ticket = () => takeCloudSessionTicket(profileId, userDataPath)
+    const exchange = exchangeFor('user-a', 'a-token')
+    const session = sessionFromExchange(exchange)
+    commitCloudSessionCapabilities(profileId, userDataPath, ticket(), {
+      capabilities: {
+        flags: { team_settings: true },
+        refreshedAt: 1,
+        receivedAt: 10000,
+        refreshedAtSource: 'server',
+        teamPolicy: { orgIds: ['o'], agentCliUpdateMode: 'off' }
+      }
+    })
+    vi.stubGlobal('fetch', async () => Response.json(body))
+    const reply = await refreshOrcaCloudCapabilities(
+      { ...config, capabilitiesEndpoint: 'https://auth.example.test/capabilities' },
+      session
+    )
+    expect(reply.capabilities.refreshedAtSource).toBe('fallback')
+    commitCloudSessionCapabilities(profileId, userDataPath, ticket(), reply)
+    const next = commitCloudSessionRotation(profileId, userDataPath, ticket(), session, {
+      ...exchange,
+      refreshToken: 'replacement',
+      capabilities: reply.capabilities
+    })
+    expect(next?.refreshToken).toBe('replacement')
+    const cloud = ensureActiveOrcaProfile(userDataPath).profile.cloud
+    expect(cloud?.lastAgentCliLock?.mode).toBe('off')
+    expect(agentCliPolicy({ state: 'connected', cloud, capabilities: next?.capabilities })).toBe(
+      'pending'
+    )
+    if (!next) {
+      throw new Error('Rotation failed')
+    }
+    signOutRevokedCloudSession(profileId, userDataPath, next)
+    expect(
+      agentCliPolicy({
+        state: 'reconnect-required',
+        cloud: ensureActiveOrcaProfile(userDataPath).profile.cloud
+      })
+    ).toBe('pending')
+  })
+
+  it('keeps newer policy and spent-token replacements when older replies finish last', () => {
+    const ticket = () => takeCloudSessionTicket(profileId, userDataPath)
+    const rotation = ticket()
+    const slow = ticket()
+    const exchange = exchangeFor('user-a', 'a-token')
+    const caps = (agentCliUpdateMode: 'off' | 'auto') => ({
+      flags: { team_settings: true },
+      refreshedAt: 1,
+      receivedAt: 10000,
+      refreshedAtSource: 'server' as const,
+      teamPolicy: { orgIds: ['o'], agentCliUpdateMode }
+    })
+    const off = caps('off')
+    commitCloudSessionCapabilities(profileId, userDataPath, ticket(), { capabilities: off })
+    expect(
+      commitCloudSessionCapabilities(profileId, userDataPath, slow, { capabilities: caps('auto') })
+    ).toBeNull()
+    const next = commitCloudSessionRotation(
+      profileId,
+      userDataPath,
+      rotation,
+      sessionFromExchange(exchange),
+      { ...exchange, refreshToken: 'new', capabilities: caps('auto') }
+    )
+    expect(next).toMatchObject({ refreshToken: 'new', capabilities: off })
+    expect(ensureActiveOrcaProfile(userDataPath).profile.cloud?.lastAgentCliLock?.mode).toBe('off')
+  })
+
+  it('decodes legacy and malformed receipts without trusting the numeric timestamp', () => {
+    for (const metadata of [
+      {},
+      { receivedAt: -1, refreshedAtSource: 'server' },
+      { receivedAt: 2, refreshedAtSource: 'invalid' },
+      { receivedAt: 2, refreshedAtSource: 'server' }
+    ]) {
+      const session = sessionFromExchange(exchangeFor('user-a', 'a-token'))
+      Object.assign(session.capabilities, metadata)
+      const ciphertext = Buffer.from(`sealed:${JSON.stringify(session)}`).toString('base64')
+      const decoded = decodeStoredOrcaCloudSession(
+        JSON.stringify({ version: 1, format: 'electron-safe-storage-v1', ciphertext })
+      )
+      expect(decoded).toMatchObject({
+        status: 'found',
+        session: {
+          refreshToken: 'a-token',
+          capabilities: {
+            refreshedAtSource:
+              metadata.receivedAt === 2 && metadata.refreshedAtSource === 'server'
+                ? 'server'
+                : 'fallback'
+          }
+        }
+      })
+      if (decoded.status === 'found') {
+        expect(decoded.session.capabilities.receivedAt).toBe(
+          metadata.receivedAt === 2 ? 2 : undefined
+        )
+      }
+    }
   })
 
   it('switches accounts, stamps the new identity and revokes the replaced session', async () => {
@@ -283,6 +473,59 @@ describe('commitExchangedCloudSession', () => {
     })
     expect(await revokedTokens()).toEqual(['b-token'])
     expect(warn).toHaveBeenCalledWith('[orca-account] Could not revoke an unused sign-in')
+  })
+
+  it('persists an accepted organization and retains it through capability-only replies', () => {
+    const initial = exchangeFor('user-a', 'a-token')
+    initial.cloud.activeOrgId = 'org-a'
+    signInAs(initial)
+    const capabilities = { flags: {}, refreshedAt: 1 }
+
+    expect(
+      commitCloudSessionRelink(
+        profileId,
+        userDataPath,
+        takeCloudSessionTicket(profileId, userDataPath),
+        { cloud: { ...initial.cloud, activeOrgId: 'org-b' }, capabilities }
+      )
+    ).not.toBeNull()
+    expect(readCloudSession(profileId, userDataPath)).toMatchObject({
+      status: 'found',
+      session: { activeOrgId: 'org-b' }
+    })
+
+    commitCloudSessionCapabilities(
+      profileId,
+      userDataPath,
+      takeCloudSessionTicket(profileId, userDataPath),
+      { capabilities: { flags: {}, refreshedAt: 2 } }
+    )
+    expect(readCloudSession(profileId, userDataPath)).toMatchObject({
+      status: 'found',
+      session: { activeOrgId: 'org-b' }
+    })
+  })
+
+  it('does not restore an old organization when an earlier token refresh finishes', () => {
+    const initial = exchangeFor('user-a', 'a-token')
+    initial.cloud.activeOrgId = 'org-a'
+    signInAs(initial)
+    const spent = sessionFromExchange(initial)
+    const rotationTicket = takeCloudSessionTicket(profileId, userDataPath)
+    const selectionTicket = beginCloudSessionRelink(profileId, userDataPath)
+    commitCloudSessionRelink(profileId, userDataPath, selectionTicket, {
+      cloud: { ...initial.cloud, activeOrgId: 'org-b' },
+      capabilities: initial.capabilities
+    })
+
+    const rotated = commitCloudSessionRotation(profileId, userDataPath, rotationTicket, spent, {
+      ...initial,
+      refreshToken: 'rotated-token',
+      cloud: { ...initial.cloud, activeOrgId: 'org-a' }
+    })
+
+    expect(rotated).toMatchObject({ refreshToken: 'rotated-token', activeOrgId: 'org-b' })
+    expect(ensureActiveOrcaProfile(userDataPath).profile.cloud?.activeOrgId).toBe('org-b')
   })
 
   it('lets the ownership guard refuse a different account before anything is saved', async () => {

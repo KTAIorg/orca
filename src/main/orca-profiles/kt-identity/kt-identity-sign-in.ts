@@ -25,6 +25,10 @@ export type KtIdentitySignInOptions = {
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('KT Identity sign-in was cancelled.'))
+      return
+    }
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', aborted)
       resolve()

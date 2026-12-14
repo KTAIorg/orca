@@ -22,22 +22,32 @@ type KtIdentityLinkedCloud = {
 async function loadCapabilities(
   config: OrcaCloudAuthConfig,
   accessToken: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  previous?: OrcaCloudCapabilities
 ): Promise<OrcaCloudCapabilities> {
+  const unavailable = (): OrcaCloudCapabilities =>
+    previous ?? { flags: {}, refreshedAt: 0, refreshedAtSource: 'fallback' }
   if (config.capabilitiesEndpoint === config.profileEndpoint) {
-    return { flags: {}, refreshedAt: Date.now() }
+    signal?.throwIfAborted()
+    return unavailable()
   }
   let response: unknown
   try {
     response = await readKtIdentityCapabilities(config, accessToken, signal)
   } catch (error) {
-    if (error instanceof OrcaCloudRequestError && error.statusCode < 500) {
+    if (signal?.aborted) {
+      signal.throwIfAborted()
+    }
+    if (
+      error instanceof OrcaCloudRequestError &&
+      (error.statusCode === 401 || error.statusCode === 403)
+    ) {
       throw error
     }
     console.warn(
       '[orca-account] KT Orca cloud capabilities are unavailable; sharing and relay are disabled.'
     )
-    return { flags: {}, refreshedAt: Date.now() }
+    return unavailable()
   }
   const capabilities = normalizeCapabilities(
     response && typeof response === 'object' && 'capabilities' in response
@@ -62,6 +72,7 @@ export async function exchangeFromKtIdentity(
     currentCloud?: KtIdentityLinkedCloud
     preferredOrgId?: string
     capabilities?: OrcaCloudCapabilities
+    previousCapabilities?: OrcaCloudCapabilities
     signal?: AbortSignal
   } = {}
 ): Promise<OrcaCloudSessionExchangeResponse> {
@@ -83,13 +94,17 @@ export async function exchangeFromKtIdentity(
     orgId: organization.workspaceId,
     name: organization.workspaceName
   }))
-  const requestedOrgId = options.preferredOrgId ?? options.currentCloud?.activeOrgId
-  const selected = requestedOrgId
-    ? organizations.find((organization) => organization.orgId === requestedOrgId)
-    : organizations.length === 1
-      ? organizations[0]
-      : undefined
-  if (requestedOrgId && !selected) {
+  const explicitOrgId = options.preferredOrgId
+  const savedOrgId = options.currentCloud?.activeOrgId
+  const selected = explicitOrgId
+    ? organizations.find((organization) => organization.orgId === explicitOrgId)
+    : savedOrgId
+      ? (organizations.find((organization) => organization.orgId === savedOrgId) ??
+        (organizations.length === 1 ? organizations[0] : undefined))
+      : organizations.length === 1
+        ? organizations[0]
+        : undefined
+  if (explicitOrgId && !selected) {
     throw new Error('You are not a member of that KT workspace. Choose another organization.')
   }
   return {
@@ -109,7 +124,13 @@ export async function exchangeFromKtIdentity(
     },
     organizations,
     capabilities:
-      options.capabilities ?? (await loadCapabilities(config, tokens.accessToken, options.signal))
+      options.capabilities ??
+      (await loadCapabilities(
+        config,
+        tokens.accessToken,
+        options.signal,
+        options.previousCapabilities
+      ))
   }
 }
 
@@ -144,7 +165,7 @@ export async function refreshKtIdentityCapabilities(
       deviceSessionId: session.deviceSessionId ?? '',
       subject: session.identity?.userId ?? ''
     },
-    { currentCloud: linkedCloud(session) }
+    { currentCloud: linkedCloud(session), previousCapabilities: session.capabilities }
   )
   return {
     cloud: refreshed.cloud,

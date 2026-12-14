@@ -3,7 +3,6 @@ import type { OrcaCloudAuthConfig } from './profile-cloud-auth-config'
 import { exchangeOrcaCloudAuthCode } from './profile-cloud-client'
 import type { OrcaCloudAuthorizationCode } from './profile-cloud-pkce'
 import { getCurrentOrcaProfileAuthStatus } from './profile-cloud-service'
-import { cloudConnectionResult } from './profile-cloud-connection-result'
 import * as connectAttempts from './profile-cloud-connect-attempts'
 import {
   commitExchangedCloudSession,
@@ -57,5 +56,17 @@ export async function signInCurrentOrcaProfileWithCode(
     exchange,
     guards
   })
-  return cloudConnectionResult(outcome, auth)
+  if (outcome.status === 'cancelled') {
+    return { status: 'cancelled', auth: auth() }
+  }
+  if (outcome.status === 'refused') {
+    // The refusal's English, and its code when it has one.
+    return { ...outcome, status: 'failed', auth: auth() }
+  }
+  return {
+    status: 'connected',
+    auth: auth(),
+    activeProfileId: outcome.list.activeProfileId,
+    profiles: outcome.list.profiles
+  }
 }

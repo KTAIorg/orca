@@ -86,6 +86,7 @@ describe('Orca cloud auth config read from the installed app environment', () =>
       config: {
         provider: 'kt-identity',
         apiBaseUrl: 'https://login.ktyun.cc',
+        newApiBaseUrl: 'https://ktapi.cc',
         sessionEndpoint: 'https://login.ktyun.cc/identity/v1/device/sessions',
         refreshEndpoint: 'https://login.ktyun.cc/identity/v1/device/token/refresh',
         capabilitiesEndpoint: 'https://orca-cloud.ktyun.cc/v1/desktop/auth/capabilities',
@@ -106,7 +107,8 @@ describe('Orca cloud auth config read from the installed app environment', () =>
       getOrcaCloudAuthConfig(
         {
           ORCA_ACCOUNT_BACKEND: 'kt-identity',
-          KT_IDENTITY_BASE_URL: 'http://127.0.0.1:8787'
+          KT_IDENTITY_BASE_URL: 'http://127.0.0.1:8787',
+          KT_NEWAPI_BASE_URL: 'http://127.0.0.1:8788'
         },
         false,
         false
@@ -116,6 +118,7 @@ describe('Orca cloud auth config read from the installed app environment', () =>
       config: {
         provider: 'kt-identity',
         apiBaseUrl: 'http://127.0.0.1:8787',
+        newApiBaseUrl: 'http://127.0.0.1:8788',
         sessionEndpoint: 'http://127.0.0.1:8787/identity/v1/device/sessions'
       }
     })

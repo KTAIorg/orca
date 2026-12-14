@@ -1,10 +1,12 @@
 import { hostname } from 'node:os'
-import type {
-  OrcaAccountMachinePlatform,
-  OrcaAccountServerStatus,
-  OrcaAccountSignInIntent,
-  OrcaAccountSignInPrompt
+import {
+  isOnOrcaCloudOrigin,
+  type OrcaAccountMachinePlatform,
+  type OrcaAccountServerStatus,
+  type OrcaAccountSignInIntent,
+  type OrcaAccountSignInPrompt
 } from '../../shared/orca-account-server-sign-in'
+import { HostCopyError } from '../../shared/host-copy/host-copy-error'
 import type { CallerOwnedSignInChannel } from '../runtime/caller-owned-sign-in-contract'
 import type { OrcaAccountService } from './orca-account-service'
 import {
@@ -55,6 +57,7 @@ export type OrcaServerSignInDeps = {
   startRequest?: typeof startServerSignInRequest
   closeRequest?: typeof closeServerSignInRequest
   approval?: ServerSignInApprovalDeps
+  signInKt?: typeof signInWithKtIdentity
 }
 
 /** Runs one sign-in on the host: the PKCE secrets are made and kept here, and only the exchange
@@ -80,17 +83,13 @@ export async function runServerSignIn(
   assertMayStart(deps, intentOf(provider))
   const machineLabel = (deps.machineLabel ?? hostname)().slice(0, 120)
   if (config.provider === 'kt-identity') {
-    const exchange = await signInWithKtIdentity(config, {
+    const exchange = await (deps.signInKt ?? signInWithKtIdentity)(config, {
       clientId: deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || 'orca-server',
       clientType: 'orca_server',
       deviceName: machineLabel,
       signal: channel.signal,
       onPrompt: (prompt) => channel.onPrompt(prompt)
     })
-    channel.signal.throwIfAborted()
-    if (isSuperseded()) {
-      throw new Error(ACCOUNT_CHANGED)
-    }
     const result = await deps.account.signInWithCode(config, exchange, {
       signal: channel.signal,
       requireSealedStorage: true,
@@ -156,6 +155,10 @@ export async function runServerSignIn(
     },
     { signal: channel.signal, requireSealedStorage: true, expectedLinkEpoch: epoch }
   )
+  if (result.status === 'failed' && result.errorCode) {
+    // A coded refusal keeps its code, so the flow can hand it to the client beside the English.
+    throw new HostCopyError(result.errorCode, result.errorParams)
+  }
   if (result.status !== 'connected') {
     throw new Error(
       result.status === 'failed'
@@ -183,7 +186,7 @@ async function awaitApproval(
     moveContext(deps)
   )
   // Only show a link on the Orca Cloud this host signs in to.
-  if (!isOnOrigin(request.verificationUrl, new URL(config.authorizeEndpoint).origin)) {
+  if (!isOnOrcaCloudOrigin(request.verificationUrl, config.authorizeEndpoint)) {
     throw new Error('Orca Cloud sent a sign-in link for another site. Start again.')
   }
   channel.onPrompt({
@@ -241,14 +244,6 @@ function assertMayStart(deps: OrcaServerSignInDeps, intent: OrcaAccountSignInInt
 
 export function intentOf(provider: SignInProvider): OrcaAccountSignInIntent {
   return provider.startsWith('switch-account') ? 'switch-account' : 'sign-in'
-}
-
-function isOnOrigin(url: string, origin: string): boolean {
-  try {
-    return new URL(url).origin === origin
-  } catch {
-    return false
-  }
 }
 
 function describeExchangeFailure(error: string): string {

@@ -10,6 +10,7 @@ import { resolveKtIdentityCloudAuthConfig } from '../kt-identity/kt-identity-con
 export type OrcaCloudAuthConfig = {
   provider?: 'kt-identity'
   apiBaseUrl: string
+  newApiBaseUrl?: string
   authorizeEndpoint: string
   sessionEndpoint: string
   refreshEndpoint: string

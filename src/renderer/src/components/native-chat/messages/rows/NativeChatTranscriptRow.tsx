@@ -57,7 +57,6 @@ export type NativeChatTranscriptRowContext = {
   /** Opens a subagent's own view; absent where the transcript has none to open. */
   onOpenSubagent?: (agentId: string) => void
   onScrollMessageToTop: (element: HTMLElement) => void
-  readerAtEnd: () => boolean
   onRevealDiff: (target: NativeChatDiffTarget) => void
 }
 
@@ -73,6 +72,14 @@ function newRowsMarkerSpacing(
   // A turn with no prompt opens on its bar, which needs the deeper trim too.
   return place === 'above-row' && !(slot.statusAbove && slot.status) ? '-mb-0.5' : '-mb-1'
 }
+
+/**
+ * Where a pointer hovers, an earlier reply's actions take no height and draw over the gap below
+ * (`data-native-chat-hover-strip=reply`). A "New" line opening the next row adds room above it so
+ * hovering never crowds the label.
+ */
+const ROW_ABOVE_NEW_LINE_STRIP_ROOM =
+  'can-hover:has-[>:last-child_[data-native-chat-hover-strip=reply]]:pb-2'
 
 /** Wrap message, status and rollup for one virtualized measurement; internal spacing is the row’s, inter-row gaps the window’s. */
 export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
@@ -137,8 +144,6 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
   const marker = newRowsMarker ? (
     <NativeChatNewRowsMarker
       marker={newRowsMarker}
-      readerAtEnd={context.readerAtEnd}
-      onReveal={context.onScrollMessageToTop}
       className={newRowsMarkerSpacing(newRowsMarker.place, slot)}
     />
   ) : null
@@ -182,6 +187,7 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           !(slot.endsResponse && !slot.activeTurnIsWorking) &&
           !newRowsMarkerBelow &&
           '-mb-2',
+        newRowsMarkerBelow && ROW_ABOVE_NEW_LINE_STRIP_ROOM,
         // Into the row gap (gap-4) all but the one-line rows' own gap (gap-1.5,
         // NATIVE_CHAT_ACTIVITY_ROW_GAP_PX).
         joinsActivityAbove && '-mt-2.5'
@@ -198,7 +204,10 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           renderUpdate={renderUpdate}
         />
       ) : needsYou ? (
-        <NativeChatBotNeedsYouCards items={needsYou} />
+        <NativeChatBotNeedsYouCards
+          items={needsYou}
+          ownerBotId={message.botItemNote?.owner?.botId}
+        />
       ) : itemNotes ? (
         <div className="flex flex-col gap-1.5">
           {itemNotes.map((note) => (
