@@ -72,7 +72,7 @@ function WalletContent({
     return (
       <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
         <LoadingSpinner className="size-4" />
-        {t('auto.components.settings.orcaAccount.walletLoading', 'Loading KT AI wallet…')}
+        {t('auto.components.settings.orcaAccount.walletLoading', 'Loading KT Wallet…')}
       </div>
     )
   }
@@ -84,15 +84,15 @@ function WalletContent({
       ),
       offline: t(
         'auto.components.settings.orcaAccount.walletOffline',
-        'KT AI wallet can’t be reached. Check your connection and try again.'
+        'KT Wallet can’t be reached. Check your connection and try again.'
       ),
       invalid: t(
         'auto.components.settings.orcaAccount.walletInvalid',
-        'KT AI wallet returned invalid data. Try again.'
+        'KT Wallet returned invalid data. Try again.'
       ),
       unavailable: t(
         'auto.components.settings.orcaAccount.walletUnavailable',
-        'KT AI wallet is not available for this account.'
+        'KT Wallet is not available for this account.'
       )
     }[view.status]
     return <p className="py-3 text-sm text-muted-foreground">{message}</p>
@@ -164,7 +164,7 @@ export function KtIdentityWalletView({
   return (
     <section className="space-y-3" aria-live="polite">
       <SettingsSubsectionHeader
-        title={t('auto.components.settings.orcaAccount.walletTitle', 'KT AI wallet')}
+        title={t('auto.components.settings.orcaAccount.walletTitle', 'KT Wallet')}
         description={t(
           'auto.components.settings.orcaAccount.walletDescription',
           'Balance, usage, and recent topups from your KT account.'

@@ -150,6 +150,7 @@ export function buildSetupSettingsSections(
   {
     isLocalWindowsHost,
     isWebClient,
+    isKtIdentityAccount = false,
     defaultWorktreeHostAvailable = false,
     showUpdateDelay = true,
     showRemoteServerUpdates = false
@@ -162,11 +163,18 @@ export function buildSetupSettingsSections(
       ? [
           {
             id: 'orca-account',
-            title: t('auto.components.settings.orcaAccount.title', 'Orca Account'),
-            description: t(
-              'auto.components.settings.orcaAccount.description',
-              'Share work instantly and reach your desktop from Orca Mobile wherever you are.'
-            ),
+            title: isKtIdentityAccount
+              ? t('auto.components.settings.orcaAccount.ktTitle', 'KT Wallet')
+              : t('auto.components.settings.orcaAccount.title', 'Orca Account'),
+            description: isKtIdentityAccount
+              ? t(
+                  'auto.components.settings.orcaAccount.ktDescription',
+                  'View the balance, usage, and recent topups for your KT account.'
+                )
+              : t(
+                  'auto.components.settings.orcaAccount.description',
+                  'Share work instantly and reach your desktop from Orca Mobile wherever you are.'
+                ),
             icon: CircleUserRound,
             searchEntries: getOrcaAccountSettingsSearchEntries(),
             group: 'setup'

@@ -30,6 +30,7 @@ export type SettingsNavigationBuildOptions = {
   isLinearConnected: boolean
   /** Signed-in desktop with the server's `account.selfDelete` capability flag. */
   accountSelfDeleteAvailable?: boolean
+  isKtIdentityAccount?: boolean
   /** This computer or the default host serves `mcpServers.*`. */
   mcpServersAvailable?: boolean
   /** At least one remote host is configured or a default worktree host is saved. */

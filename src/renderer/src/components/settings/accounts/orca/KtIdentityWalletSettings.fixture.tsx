@@ -1,4 +1,10 @@
+import { useSyncExternalStore } from 'react'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
+import { setRendererUiLanguage } from '@/i18n/i18n'
+import {
+  getTranslationResourceVersion,
+  subscribeTranslationResourceVersion
+} from '@/i18n/translation-resource-version'
 import type { KtIdentityWallet } from '../../../../../../shared/orca-profiles/kt-identity-wallet'
 import {
   KtIdentityWalletView,
@@ -52,4 +58,26 @@ export const probeSuccess = defineFixture({
 export const probeFailure = defineFixture({
   width: 640,
   render: fixture({ status: 'ok', wallet }, { status: 'error', reason: 'offline' })
+})
+
+function ChineseWallet(): React.JSX.Element {
+  const version = useSyncExternalStore(
+    subscribeTranslationResourceVersion,
+    getTranslationResourceVersion
+  )
+  return (
+    <div key={version}>
+      <KtIdentityWalletView
+        view={{ status: 'ok', wallet }}
+        onRefresh={noop}
+        probe={{ state: { status: 'idle' }, onTest: noop }}
+      />
+    </div>
+  )
+}
+
+export const chinese = defineFixture({
+  width: 640,
+  interact: () => setRendererUiLanguage('zh'),
+  render: () => <ChineseWallet />
 })

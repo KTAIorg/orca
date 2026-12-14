@@ -87,6 +87,9 @@ export function useSettingsNavigationMetadata(
   const accountSelfDeleteAvailable = useAppStore(
     (state) => !isWebClient && isOrcaAccountSelfDeleteAvailable(state.orcaProfileAuthStatus)
   )
+  const isKtIdentityAccount = useAppStore(
+    (state) => !isWebClient && state.orcaProfileAuthStatus?.provider === 'kt-identity'
+  )
   const defaultWorktreeHostAvailable = useAppStore((state) =>
     hasDefaultWorktreeHostChoice({
       runtimeEnvironments: state.runtimeEnvironments,
@@ -150,6 +153,7 @@ export function useSettingsNavigationMetadata(
               showAgentDashboardExperiment: optInOnlyExperiments.agentDashboard,
               isLinearConnected,
               accountSelfDeleteAvailable,
+              isKtIdentityAccount,
               mcpServersAvailable,
               defaultWorktreeHostAvailable,
               promptCacheTimerEnabled,
@@ -189,6 +193,7 @@ export function useSettingsNavigationMetadata(
       optInOnlyExperiments.agentDashboard,
       isLinearConnected,
       accountSelfDeleteAvailable,
+      isKtIdentityAccount,
       mcpServersAvailable,
       defaultWorktreeHostAvailable,
       promptCacheTimerEnabled,

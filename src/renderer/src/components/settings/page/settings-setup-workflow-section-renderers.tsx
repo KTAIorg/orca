@@ -26,16 +26,20 @@ export function renderOrcaAccountSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
+  const accountSection = navigation.navSections.find((section) => section.id === 'orca-account')
   return model.showDesktopOnlySettings ? (
     <SettingsSection
       id="orca-account"
-      title={t('auto.components.settings.orcaAccount.title', 'Orca Account')}
+      title={
+        accountSection?.title ?? t('auto.components.settings.orcaAccount.title', 'Orca Account')
+      }
       description={
         serverName === null
-          ? t(
+          ? (accountSection?.description ??
+            t(
               'auto.components.settings.orcaAccount.description',
               'Share work instantly and reach your desktop from Orca Mobile wherever you are.'
-            )
+            ))
           : t(
               'components.settings.orcaAccount.server.sectionDescription',
               'The Orca account {{host}} runs as, for its bots’ Slack, GitHub, Linear and webhooks.',
