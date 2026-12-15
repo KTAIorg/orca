@@ -41,6 +41,16 @@ import type {
   CloudSessionCommitGuards
 } from './cloud-session/profile-cloud-session-commit'
 import { getCurrentKtIdentityWallet } from './kt-identity/kt-identity-wallet-service'
+import type {
+  CreateKtIdentityTopupResult,
+  KtIdentityTopupInfoResult,
+  KtIdentityTopupStatusResult
+} from '../../shared/orca-profiles/kt-identity-topup'
+import {
+  createCurrentKtIdentityTopup,
+  getCurrentKtIdentityTopupInfo,
+  getCurrentKtIdentityTopupStatus
+} from './kt-identity/kt-identity-topup-service'
 import { testCurrentKtIdentityModel } from './kt-identity/kt-identity-model-probe'
 
 /** Side effects every account change must run, whichever caller (window or runtime RPC) made it. */
@@ -169,6 +179,18 @@ export class OrcaAccountService {
 
   wallet(): Promise<KtIdentityWalletResult> {
     return getCurrentKtIdentityWallet(this.userDataPath())
+  }
+
+  ktTopupInfo(): Promise<KtIdentityTopupInfoResult> {
+    return getCurrentKtIdentityTopupInfo(this.userDataPath())
+  }
+
+  createKtTopup(args: unknown): Promise<CreateKtIdentityTopupResult> {
+    return createCurrentKtIdentityTopup(this.userDataPath(), args, this.openBrowser)
+  }
+
+  ktTopupStatus(args: unknown): Promise<KtIdentityTopupStatusResult> {
+    return getCurrentKtIdentityTopupStatus(this.userDataPath(), args)
   }
 
   testKtModel(): Promise<KtIdentityModelProbeResult> {

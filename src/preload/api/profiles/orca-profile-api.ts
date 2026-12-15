@@ -28,6 +28,13 @@ import type {
   OrcaCloudConsoleOpenResult
 } from '../../../shared/orca-cloud-console'
 import type { KtIdentityWalletResult } from '../../../shared/orca-profiles/kt-identity-wallet'
+import type {
+  CreateKtIdentityTopupArgs,
+  CreateKtIdentityTopupResult,
+  KtIdentityTopupInfoResult,
+  KtIdentityTopupStatusArgs,
+  KtIdentityTopupStatusResult
+} from '../../../shared/orca-profiles/kt-identity-topup'
 import type { KtIdentityModelProbeResult } from '../../../shared/orca-profiles/kt-identity-model-probe'
 
 export type OrcaProfileApi = {
@@ -56,6 +63,9 @@ export type OrcaProfileApi = {
   cancelSignIn: () => Promise<void>
   refreshAuth: () => Promise<RefreshCurrentOrcaProfileAuthResult>
   wallet: () => Promise<KtIdentityWalletResult>
+  ktTopupInfo: () => Promise<KtIdentityTopupInfoResult>
+  createKtTopup: (args: CreateKtIdentityTopupArgs) => Promise<CreateKtIdentityTopupResult>
+  ktTopupStatus: (args: KtIdentityTopupStatusArgs) => Promise<KtIdentityTopupStatusResult>
   testKtModel: () => Promise<KtIdentityModelProbeResult>
   signOutCurrent: () => Promise<SignOutCurrentOrcaProfileResult>
   selectOrg: (args: SelectOrcaProfileOrgArgs) => Promise<SelectOrcaProfileOrgResult>

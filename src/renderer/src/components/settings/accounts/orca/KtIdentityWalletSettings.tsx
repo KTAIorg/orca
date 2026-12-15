@@ -9,6 +9,7 @@ import type {
   KtIdentityWallet
 } from '../../../../../../shared/orca-profiles/kt-identity-wallet'
 import type { KtIdentityModelProbeResult } from '../../../../../../shared/orca-profiles/kt-identity-model-probe'
+import { KtTopupDialog } from './KtTopupDialog'
 
 export type KtIdentityWalletViewState = KtIdentityWalletResult | { status: 'loading' }
 export type KtModelProbeViewState = { status: 'idle' | 'loading' } | KtIdentityModelProbeResult
@@ -151,10 +152,12 @@ function WalletData({ wallet, locale }: { wallet: KtIdentityWallet; locale: stri
 export function KtIdentityWalletView({
   view,
   onRefresh,
+  onTopup,
   probe
 }: {
   view: KtIdentityWalletViewState
   onRefresh: () => void
+  onTopup: () => void
   probe: { state: KtModelProbeViewState; onTest: () => void }
 }): React.JSX.Element {
   const t = useTranslate()
@@ -181,6 +184,9 @@ export function KtIdentityWalletView({
               {probing && <LoadingSpinner className="size-4" />}
               {t('auto.components.settings.orcaAccount.modelProbeAction', 'Test KT model')}
             </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onTopup}>
+              {t('auto.components.settings.orcaAccount.topupAction', 'Top up')}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -203,6 +209,7 @@ export function KtIdentityWalletView({
 export function KtIdentityWalletSettings(): React.JSX.Element {
   const [view, setView] = useState<KtIdentityWalletViewState>({ status: 'loading' })
   const [probe, setProbe] = useState<KtModelProbeViewState>({ status: 'idle' })
+  const [topupOpen, setTopupOpen] = useState(false)
   const generation = useRef(0)
   const probeGeneration = useRef(0)
   const refresh = useCallback(async (): Promise<void> => {
@@ -233,6 +240,9 @@ export function KtIdentityWalletSettings(): React.JSX.Element {
       }
     }
   }, [])
+  const handleTopupSettled = useCallback((): void => {
+    void refresh()
+  }, [refresh])
 
   useEffect(() => {
     void refresh()
@@ -243,10 +253,16 @@ export function KtIdentityWalletSettings(): React.JSX.Element {
   }, [refresh])
 
   return (
-    <KtIdentityWalletView
-      view={view}
-      onRefresh={() => void refresh()}
-      probe={{ state: probe, onTest: () => void testModel() }}
-    />
+    <>
+      <KtIdentityWalletView
+        view={view}
+        onRefresh={() => void refresh()}
+        onTopup={() => setTopupOpen(true)}
+        probe={{ state: probe, onTest: () => void testModel() }}
+      />
+      {topupOpen ? (
+        <KtTopupDialog open onOpenChange={setTopupOpen} onSettled={handleTopupSettled} />
+      ) : null}
+    </>
   )
 }

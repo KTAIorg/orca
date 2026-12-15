@@ -19,6 +19,11 @@ import type {
   SignOutCurrentOrcaProfileResult
 } from '../../../shared/orca-profiles/orca-profiles'
 import type { KtIdentityWalletResult } from '../../../shared/orca-profiles/kt-identity-wallet'
+import type {
+  CreateKtIdentityTopupResult,
+  KtIdentityTopupInfoResult,
+  KtIdentityTopupStatusResult
+} from '../../../shared/orca-profiles/kt-identity-topup'
 import type { KtIdentityModelProbeResult } from '../../../shared/orca-profiles/kt-identity-model-probe'
 import {
   createLocalOrcaProfile,
@@ -255,6 +260,22 @@ export function registerOrcaProfileActionHandlers(
   )
 
   ipc.handle('orcaProfiles:wallet', (): Promise<KtIdentityWalletResult> => orcaAccount.wallet())
+
+  ipc.handle('orcaProfiles:ktTopupInfo', (): Promise<KtIdentityTopupInfoResult> =>
+    orcaAccount.ktTopupInfo()
+  )
+
+  ipc.handle(
+    'orcaProfiles:createKtTopup',
+    (_event, rawArgs: unknown): Promise<CreateKtIdentityTopupResult> =>
+      orcaAccount.createKtTopup(rawArgs)
+  )
+
+  ipc.handle(
+    'orcaProfiles:ktTopupStatus',
+    (_event, rawArgs: unknown): Promise<KtIdentityTopupStatusResult> =>
+      orcaAccount.ktTopupStatus(rawArgs)
+  )
 
   ipc.handle('orcaProfiles:testKtModel', (): Promise<KtIdentityModelProbeResult> =>
     orcaAccount.testKtModel()

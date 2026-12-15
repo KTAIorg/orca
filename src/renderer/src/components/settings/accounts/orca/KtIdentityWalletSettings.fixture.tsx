@@ -28,7 +28,12 @@ function fixture(
   probe: KtModelProbeViewState = { status: 'idle' }
 ) {
   return () => (
-    <KtIdentityWalletView view={view} onRefresh={noop} probe={{ state: probe, onTest: noop }} />
+    <KtIdentityWalletView
+      view={view}
+      onRefresh={noop}
+      onTopup={noop}
+      probe={{ state: probe, onTest: noop }}
+    />
   )
 }
 
@@ -70,6 +75,7 @@ function ChineseWallet(): React.JSX.Element {
       <KtIdentityWalletView
         view={{ status: 'ok', wallet }}
         onRefresh={noop}
+        onTopup={noop}
         probe={{ state: { status: 'idle' }, onTest: noop }}
       />
     </div>
